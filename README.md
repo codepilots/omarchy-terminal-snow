@@ -11,7 +11,7 @@ All of these extras can be switched on or off:
 - An elf village of log cabins. The elves chat, sing carols, build snowmen, make snow angels, sweep their doorsteps, climb ladders, skate, feed the reindeer, and go off exploring.
 - Arctic foxes, snowy owls, penguins and seals.
 - Visits from Santa, and his sleigh on Christmas Eve.
-- Day and night, changing weather, and a Christmas countdown through December.
+- Day and night, changing weather, and a Christmas countdown through December. After dark the elves carry torches, the reindeer wear fairy lights in their antlers, and owls' and foxes' eyes shine.
 - A snow blower that follows your mouse pointer, because sometimes you need to see what you are working on.
 - Sounds, no really, sound effects and music.
 

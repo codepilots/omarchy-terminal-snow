@@ -112,6 +112,7 @@ Item {
   }
   property int sleighTick: 0
   Sleigh {
+    night: wild.pane.snow.night
     readonly property int t: wild.sleighTick
     visible: wild.sleigh !== null
     z: 3
@@ -247,6 +248,7 @@ Item {
   Repeater {
     model: wild.live ? wild.seals.length : 0
     delegate: Seal {
+      night: wild.pane.snow.night
       required property int index
       readonly property int t: wild.tick
       readonly property var a: wild.seals[index] || null
@@ -259,6 +261,7 @@ Item {
   Repeater {
     model: wild.live ? wild.foxes.length : 0
     delegate: Fox {
+      night: wild.pane.snow.night
       required property int index
       readonly property int t: wild.tick
       readonly property var a: wild.foxes[index] || null
@@ -270,6 +273,7 @@ Item {
   Repeater {
     model: wild.live ? wild.penguins.length : 0
     delegate: Penguin {
+      night: wild.pane.snow.night
       required property int index
       readonly property int t: wild.tick
       readonly property var a: wild.penguins[index] || null
@@ -282,6 +286,7 @@ Item {
   Repeater {
     model: wild.live ? wild.owls.length : 0
     delegate: Owl {
+      night: wild.pane.snow.night
       required property int index
       readonly property int t: wild.tick
       readonly property var a: wild.owls[index] || null
@@ -294,6 +299,7 @@ Item {
   Repeater {
     model: wild.live ? wild.explorers.length : 0
     delegate: Elf {
+      night: wild.pane.snow.night
       required property int index
       readonly property int t: wild.tick
       readonly property var a: wild.explorers[index] || null
@@ -336,6 +342,7 @@ Item {
     }
   }
   Santa {
+    night: wild.pane.snow.night
     readonly property int t: wild.tick
     readonly property var a: wild.santa
     visible: wild.live && a !== null

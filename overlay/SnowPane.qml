@@ -798,6 +798,7 @@ Item {
   Repeater {
     model: pane.villageOn ? pane.worldCounts[0] : 0
     delegate: Snowman {
+      night: pane.snow.night
       required property int index
       readonly property int tick: pane.elfTick
       readonly property var m: (tick, pane.world.snowmen[index] || null)
@@ -944,6 +945,7 @@ Item {
       phase: (tick, e ? e.phase : 0)
       mode: (tick, e ? e.mode : "idle")
       hat: e ? e.hat : "#c0392b"
+      night: pane.snow.night
       present: (tick, e && e.present ? e.present : "")
       opacity: (tick, e ? e.alpha : 0)
       spin: (tick, e ? e.spin || 0 : 0)
@@ -1070,6 +1072,7 @@ Item {
       phase: (tick, d ? d.phase : 0)
       mode: (tick, d ? (d.mode === "fed" ? "idle" : d.mode) : "idle")
       rudolph: (tick, !!(d && d.rudolph))
+      night: pane.snow.night
       opacity: (tick, d ? d.alpha : 0)
     }
   }

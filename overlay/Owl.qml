@@ -12,6 +12,10 @@ import QtQuick.Shapes
 
 Item {
   id: owl
+  // 0 day .. 1 night: colours blend towards a dark night blue, like the
+  // trees and cabins. Lights (torches, eyes, antler bulbs) skip this.
+  property real night: 0
+  function sh(c) { return owl.night > 0.01 ? Qt.tint(c, Qt.rgba(0.04, 0.06, 0.14, 0.58 * owl.night)) : c }
   property real u: 3
   property int facing: 1
   property real phase: 0
@@ -38,11 +42,11 @@ Item {
     property color stroke: owl.line
     preferredRendererType: Shape.CurveRenderer
     ShapePath {
-      strokeColor: pl.stroke; strokeWidth: Math.max(0.5, owl.u * 0.1); joinStyle: ShapePath.RoundJoin
+      strokeColor: owl.sh(pl.stroke); strokeWidth: Math.max(0.5, owl.u * 0.1); joinStyle: ShapePath.RoundJoin
       fillGradient: LinearGradient {
         x1: pl.gx0 * owl.u; y1: pl.gy0 * owl.u; x2: pl.gx1 * owl.u; y2: pl.gy1 * owl.u
-        GradientStop { position: 0; color: pl.c0 }
-        GradientStop { position: 1; color: pl.c1 }
+        GradientStop { position: 0; color: owl.sh(pl.c0) }
+        GradientStop { position: 1; color: owl.sh(pl.c1) }
       }
       PathSvg { path: pl.d }
     }
@@ -51,7 +55,7 @@ Item {
     id: bars
     property string d: ""
     preferredRendererType: Shape.CurveRenderer
-    ShapePath { strokeColor: owl.bar; strokeWidth: Math.max(0.5, owl.u * 0.13); fillColor: "transparent"; capStyle: ShapePath.RoundCap; PathSvg { path: bars.d } }
+    ShapePath { strokeColor: owl.sh(owl.bar); strokeWidth: Math.max(0.5, owl.u * 0.13); fillColor: "transparent"; capStyle: ShapePath.RoundCap; PathSvg { path: bars.d } }
   }
   // A wing pointing up from its root at (0, 0); `far` = the one behind.
   component Wing: Item {
@@ -110,8 +114,8 @@ Item {
       model: [-0.35, 0.3]
       delegate: Item {
         required property var modelData
-        Rectangle { x: (modelData - 0.3) * owl.u; y: -0.4 * owl.u; width: 0.65 * owl.u; height: 0.42 * owl.u; radius: height / 2; color: "#f4f7f9"; border.color: owl.line; border.width: 0.5 }
-        Rectangle { x: (modelData + 0.25) * owl.u; y: -0.12 * owl.u; width: Math.max(0.6, 0.15 * owl.u); height: Math.max(0.6, 0.15 * owl.u); radius: width / 2; color: "#2b2f33" }
+        Rectangle { x: (modelData - 0.3) * owl.u; y: -0.4 * owl.u; width: 0.65 * owl.u; height: 0.42 * owl.u; radius: height / 2; color: owl.sh("#f4f7f9"); border.color: owl.sh(owl.line); border.width: 0.5 }
+        Rectangle { x: (modelData + 0.25) * owl.u; y: -0.12 * owl.u; width: Math.max(0.6, 0.15 * owl.u); height: Math.max(0.6, 0.15 * owl.u); radius: width / 2; color: owl.sh("#2b2f33") }
       }
     }
     // Head (bobs when hooting).
@@ -123,7 +127,7 @@ Item {
         gx0: 0.5; gy0: -5.1; gx1: -0.6; gy1: -3; c1: "#d6dee4"
       }
       // Facial disc, a little whiter, toward the front.
-      Rectangle { x: -0.25 * owl.u; y: -4.75 * owl.u; width: 1.5 * owl.u; height: 1.45 * owl.u; radius: width / 2; color: "#ffffff"; opacity: 0.9 }
+      Rectangle { x: -0.25 * owl.u; y: -4.75 * owl.u; width: 1.5 * owl.u; height: 1.45 * owl.u; radius: width / 2; color: owl.sh("#ffffff"); opacity: 0.9 }
       // Crown flecks.
       Bars { d: "M" + owl.pt(-0.6, -4.7) + "l" + owl.pt(0.15, -0.05) + "M" + owl.pt(-0.2, -4.95) + "l" + owl.pt(0.15, -0.05) + "M" + owl.pt(-0.85, -4.2) + "l" + owl.pt(0.12, -0.05); opacity: 0.6 }
       // Eyes: yellow iris, black pupil, highlight, a heavy brow.
@@ -132,10 +136,11 @@ Item {
         delegate: Item {
           required property var modelData
           x: modelData * owl.u; y: -4.35 * owl.u
-          Rectangle { width: 0.5 * owl.u; height: owl.mode === "hoot" ? 0.32 * owl.u : 0.48 * owl.u; radius: width / 2; color: "#f4c20d"; border.color: "#7a5a00"; border.width: 0.5 }
-          Rectangle { x: 0.13 * owl.u; y: 0.1 * owl.u; width: 0.26 * owl.u; height: owl.mode === "hoot" ? 0.15 * owl.u : 0.26 * owl.u; radius: width / 2; color: "#111" }
+          Rectangle { width: 0.5 * owl.u; height: owl.mode === "hoot" ? 0.32 * owl.u : 0.48 * owl.u; radius: width / 2; color: "#f4c20d"; border.color: owl.sh("#7a5a00"); border.width: 0.5 }
+          Rectangle { x: 0.13 * owl.u; y: 0.1 * owl.u; width: 0.26 * owl.u; height: owl.mode === "hoot" ? 0.15 * owl.u : 0.26 * owl.u; radius: width / 2; color: owl.sh("#111") }
+          Rectangle { visible: owl.night > 0.4; x: -0.25 * owl.u; y: -0.27 * owl.u; width: 1.0 * owl.u; height: width; radius: width / 2; color: "#f4c20d"; opacity: 0.22 * owl.night } // lit: eye glow
           Rectangle { x: 0.25 * owl.u; y: 0.12 * owl.u; width: Math.max(0.5, 0.09 * owl.u); height: width; radius: width / 2; color: "#fff" }
-          Rectangle { x: -0.05 * owl.u; y: -0.1 * owl.u; width: 0.6 * owl.u; height: Math.max(0.6, 0.12 * owl.u); radius: height / 2; color: "#c3ced6" }
+          Rectangle { x: -0.05 * owl.u; y: -0.1 * owl.u; width: 0.6 * owl.u; height: Math.max(0.6, 0.12 * owl.u); radius: height / 2; color: owl.sh("#c3ced6") }
         }
       }
       // Beak, mostly hidden in feathers.
@@ -165,15 +170,15 @@ Item {
     }
     Bars { d: "M" + owl.pt(-0.6, 0.15) + "q" + owl.pt(0.25, 0.12) + " " + owl.pt(0.5, 0) + "M" + owl.pt(0.2, 0.3) + "q" + owl.pt(0.25, 0.12) + " " + owl.pt(0.5, 0); opacity: 0.7 }
     // Feet tucked under.
-    Rectangle { x: -0.4 * owl.u; y: 0.45 * owl.u; width: 0.9 * owl.u; height: 0.35 * owl.u; radius: height / 2; color: "#eef2f5"; border.color: owl.line; border.width: 0.5 }
+    Rectangle { x: -0.4 * owl.u; y: 0.45 * owl.u; width: 0.9 * owl.u; height: 0.35 * owl.u; radius: height / 2; color: owl.sh("#eef2f5"); border.color: owl.sh(owl.line); border.width: 0.5 }
     // Head, looking ahead.
     Plumage {
       d: "M" + owl.pt(1.0, -0.2) + "C" + owl.pt(0.9, -1.35) + " " + owl.pt(2.6, -1.4) + " " + owl.pt(2.65, -0.35)
         + "C" + owl.pt(2.7, 0.55) + " " + owl.pt(1.1, 0.7) + " " + owl.pt(1.0, -0.2) + "Z"
       gx0: 2.2; gy0: -1.2; gx1: 1.1; gy1: 0.5; c1: "#d6dee4"
     }
-    Rectangle { x: 1.95 * owl.u; y: -0.72 * owl.u; width: 0.42 * owl.u; height: 0.4 * owl.u; radius: width / 2; color: "#f4c20d"; border.color: "#7a5a00"; border.width: 0.5 }
-    Rectangle { x: 2.1 * owl.u; y: -0.63 * owl.u; width: 0.22 * owl.u; height: 0.22 * owl.u; radius: width / 2; color: "#111" }
+    Rectangle { x: 1.95 * owl.u; y: -0.72 * owl.u; width: 0.42 * owl.u; height: 0.4 * owl.u; radius: width / 2; color: owl.sh("#f4c20d"); border.color: owl.sh("#7a5a00"); border.width: 0.5 }
+    Rectangle { x: 2.1 * owl.u; y: -0.63 * owl.u; width: 0.22 * owl.u; height: 0.22 * owl.u; radius: width / 2; color: owl.sh("#111") }
     Plumage { d: "M" + owl.pt(2.55, -0.35) + "Q" + owl.pt(2.85, -0.3) + " " + owl.pt(2.8, 0.0) + "Q" + owl.pt(2.65, 0.05) + " " + owl.pt(2.55, -0.05) + "Z"; c0: "#4a4f55"; c1: "#1d2024"; stroke: "transparent" }
     // Near wing, over the body.
     Wing { x: 0.25 * owl.u; y: -0.5 * owl.u; transform: Scale { origin.y: 0; yScale: 0.1 + owl.beat * 0.9 } }
