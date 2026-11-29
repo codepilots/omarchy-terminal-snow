@@ -2,7 +2,7 @@
 
 ![Terminal Snow](preview.png)
 
-An Omarchy shell plugin that draws snowfall over your terminal and TUI windows. The snow settles on text, lines or a colour you choose. The drifts slump, blow in the wind, slide off in small avalanches and slowly melt. Snow that lies long enough turns to ice, and icicles grow underneath as it melts.
+Your ultimate Omarchy shell plugin for festive cheer. It starts with snowfall over your terminal and TUI windows. The snow settles on text, lines or a colour you choose. The drifts slump, blow in the wind, slide off in small avalanches and slowly melt. Snow that lies long enough turns to ice, and icicles grow underneath as it melts.
 
 All of these extras can be switched on or off:
 
@@ -12,10 +12,10 @@ All of these extras can be switched on or off:
 - Arctic foxes, snowy owls, penguins and seals.
 - Visits from Santa, and his sleigh on Christmas Eve.
 - Day and night, changing weather, and a Christmas countdown through December.
-- A snow blower that follows your mouse pointer.
-- Sounds.
+- A snow blower that follows your mouse pointer, because sometimes you need to see what you are working on.
+- Sounds, no really, sound effects and music.
 
-It is a click-through overlay. It never takes keyboard input or focus, and it only runs while the snow is switched on.
+It is a click-through overlay, so you can even try it on other applications if you want to. Oh and if your turn the settings up to 11, it turns your computer into a space heater.
 
 ## Requirements
 
@@ -115,4 +115,8 @@ omarchy plugin validate .
 ## Licence and credits
 
 - **Code:** MIT. See `LICENSE`.
-- **Audio:** the carols (`overlay/carols/`) and sound effects (`overlay/sounds/`, `overlay/*.wav`) were generated with [ElevenLabs](https://elevenlabs.io). They are original compositions, distributed with the plugin under the same licence.
+- **Audio is not covered by the MIT licence.** The carols (`overlay/carols/`) and sound effects (`overlay/sounds/`, `overlay/*.wav`) are AI-generated, made with [ElevenLabs](https://elevenlabs.io).
+  - They're included only so Terminal Snow can play them.
+  - You may use and redistribute them only as part of Terminal Snow, or a modified version of it.
+  - You may not use them on their own or in other works, put them on streaming services, or collect them into a sound, sample or music library.
+  - See the note at the end of `LICENSE`.

@@ -19,3 +19,18 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---
+
+Audio files
+
+The MIT licence above covers the software only. It does not cover the audio
+files in overlay/carols/, overlay/sounds/ and overlay/*.wav. Those were
+generated with ElevenLabs (https://elevenlabs.io) and are AI-generated.
+
+Copyright (c) 2026 Autumn Thomson. You may use, copy and redistribute these
+audio files only as part of Terminal Snow (including modified versions of it),
+where they are played by the software. You may not use, sell, license or
+distribute them on their own or as part of other works; make them available as
+isolated audio files, samples or sound, effects or music libraries; or
+distribute them on music streaming services.
