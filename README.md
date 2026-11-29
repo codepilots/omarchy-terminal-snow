@@ -24,7 +24,7 @@ It is a click-through overlay, so you can even try it on other applications if y
 - `python3`, to find ledges in the window image. Standard library only.
 - PipeWire's `pw-play`, for the animal and Santa sounds. Omarchy includes it. Without it, those sounds are simply skipped.
 
-There are no other dependencies, no network access while running, and no `sudo`.
+There are no other dependencies, no network access while running, and nothing runs as root.
 
 ## Install
 
