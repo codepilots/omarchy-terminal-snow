@@ -78,7 +78,7 @@ Item {
     onTriggered: {
       var S = wild.pane.drift, h = wild.home()
       if (!S || !h) return
-      wild.explorers = wild.explorers.concat([Wild.newExplorer(Fauna, S, h, wild.pane.cellW, wild.pane.cellH, Math.random, wild.nextId++)])
+      wild.explorers = wild.explorers.concat([Wild.newExplorer(Fauna, S, h, wild.pane.cellW, wild.pane.cellH, Math.random, wild.nextId++, wild.explorers)])
       interval = 15000 + Math.random() * 45000
     }
   }
@@ -121,7 +121,7 @@ Item {
     if (kind === "explorer") {
       var hh = wild.home()
       if (!hh) return "needs a village"
-      wild.explorers = wild.explorers.concat([Wild.newExplorer(Fauna, S, hh, wild.pane.cellW, wild.pane.cellH, Math.random, wild.nextId++)])
+      wild.explorers = wild.explorers.concat([Wild.newExplorer(Fauna, S, hh, wild.pane.cellW, wild.pane.cellH, Math.random, wild.nextId++, wild.explorers)])
       return "ok"
     }
     if (kind === "owl") { wild.owls = wild.owls.concat([Wild.newOwl(Math.random, wild.perchList, wild.pane.width, wild.nextId++)]); return "ok" }
@@ -159,10 +159,14 @@ Item {
       if (wild.explorers.length) {
         var hm = wild.home(), seen = []
         var near = [wild.pane.faunaOn ? wild.pane.deer : [], wild.foxes, wild.penguins]
-        for (var n1 = 0; n1 < near.length; n1++) for (var n2 = 0; n2 < near[n1].length; n2++) seen.push({ x: near[n1][n2].x, y: near[n1][n2].y || 0, kind: near[n1][n2].kind || "" })
+        for (var n1 = 0; n1 < near.length; n1++) for (var n2 = 0; n2 < near[n1].length; n2++) {
+          var an = near[n1][n2]
+          if (an.fedFor > 0) an.fedFor -= dt
+          seen.push({ x: an.x, y: an.y || 0, kind: an.kind === "fox" || an.kind === "penguin" ? an.kind : "deer", ref: an })
+        }
         if (wild.santa) seen.push({ x: wild.santa.x, y: wild.santa.y, kind: "santa" })
         // Elves jump about one line of text, whatever the reindeer can do.
-        var px = Object.assign({}, p, { others: seen, ladders: wild.cfg.ladders, skating: wild.cfg.skating, jumpUp: Math.round(wild.pane.lineCells + 1) })
+        var px = Object.assign({}, p, { others: seen, ladders: wild.cfg.ladders, skating: wild.cfg.skating, feed: wild.cfg.feedReindeer, jumpUp: Math.round(wild.pane.lineCells + 1) })
         var gone = false
         for (var xk = 0; xk < wild.explorers.length; xk++) {
           if (!hm) { wild.explorers[xk].gone = true; gone = true; continue }
@@ -188,6 +192,7 @@ Item {
         else if (E.type === "pounce") { wild.pane.sprayAt(8, E.x, E.y - 2); wild.pane.driftDirty = true }
         else if (E.type === "splash") wild.pane.sprayAt(5, E.x, E.y - 2)
         else if (E.type === "call") wild.pane.snow.animalSound(E.kind, 0.6)
+        else if (E.type === "feed") wild.pane.snow.animalSound(E.who === "deer" || E.who === "reindeer" ? "reindeer" : E.who, 0.6)
         else if (E.type === "whee") wild.pane.snow.animalSound("penguin", 0.8)
         else if (E.type === "ho") wild.pane.snow.animalSound("santa", 0.9)
         else if (E.type === "sparkle") { wild.pane.sparkle(E.x, E.y - wild.pane.cellW * 3); wild.pane.snow.animalSound("sparkle", 0.6) }
@@ -258,6 +263,7 @@ Item {
       mode: (t, a ? (a.mode === "walk" ? "walk" : "idle") : "idle")
       pose: (t, a ? a.pose || "" : "")
       skates: (t, a ? !!a.skates : false)
+      food: (t, a ? a.food || "carrot" : "carrot")
       z: 0.2
       hat: a ? a.hat : "#c0392b"
     }

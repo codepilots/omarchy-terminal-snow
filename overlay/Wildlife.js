@@ -331,7 +331,20 @@ function stepOwl(a, dt, p, events, perchList) {
 
 // An elf who sets off from the village to see the rest of the window, then
 // finds its way home. home: { row, c0, c1, doors: [x px] }.
-function newExplorer(F, s, home, cw, ch, random, id) {
+// What an explorer sets out to do. Each one out at the same time gets a
+// different goal (and "far" ones go opposite ways), so they spread out:
+//   high    climb: jump up and use ladders to reach the top of the window
+//   low     work downward, hopping to lower lines
+//   far     walk to the far edge of the window and back
+//   animals seek out reindeer, foxes and penguins to feed them
+var GOALS = ["animals", "high", "far", "low"]
+function pickGoal(random, taken) {
+  var free = GOALS.filter(function(g) { return taken.indexOf(g) < 0 })
+  var from = free.length ? free : GOALS
+  return from[Math.floor(random() * from.length)]
+}
+
+function newExplorer(F, s, home, cw, ch, random, id, others) {
   var door = home.doors[Math.floor(random() * home.doors.length)]
   var col = Math.max(home.c0, Math.min(home.c1, Math.floor(door / cw)))
   var i = home.row * s.w + col
@@ -340,7 +353,11 @@ function newExplorer(F, s, home, cw, ch, random, id) {
   a.x = door; a.mode = "walk"; a.alpha = 0
   // Head for the nearer end of the village, and beyond.
   a.dir = col - home.c0 < home.c1 - col ? -1 : 1
-  a.heading = a.dir; a.leap = 1
+  var out = others || []
+  a.goal = pickGoal(random, out.map(function(o) { return o.goal }))
+  // Head away from the others already out (the other way from the last one).
+  if (out.length) a.dir = -out[out.length - 1].heading
+  a.heading = a.dir; a.leap = 1; a.fed = 0
   a.explore = rnd(random, 60, 150); a.returning = false; a.homeFor = 0
   a.hat = random() < 0.5 ? "#c0392b" : "#1e8449"; a.pose = ""
   return a
@@ -396,6 +413,13 @@ function stepExplorer(F, s, a, dt, p, events, home) {
   a.alpha = Math.min(1, a.alpha + dt * 2)
   if (a.lad && a.lad.stage !== "away") { stepLadder(F, s, a, dt, p, events); return }
   if (a.lad) stepLadder(F, s, a, dt, p, events) // ladder fading behind it
+  if (a.mode === "feed") {
+    // Holding out food until the animal has eaten.
+    a.t -= dt; a.pose = "feed"
+    if (a.t <= 0) { a.mode = "walk"; a.pose = ""; a.food = "" }
+    a.y = F.surfaceY(s, a.i, ch)
+    return
+  }
   if (a.mode === "skates") {
     // Kneeling at the edge of the ice to put skates on or take them off.
     a.t -= dt; a.pose = "kneel"
@@ -445,12 +469,17 @@ function stepExplorer(F, s, a, dt, p, events, home) {
   if (a.mode === "walk" && (a.cool || 0) <= 0) {
     for (var k = 0; k < others.length; k++) {
       var o = others[k]
-      if (Math.abs(o.x - a.x) < cw * 5 && Math.abs(o.y - a.y) < ch * 4) { a.mode = "look"; a.t = 1.5; a.dir = o.x > a.x ? 1 : -1; a.pose = "up"; a.cool = 10; events.push({ type: "wave", x: a.x, y: a.y, who: o.kind }); return }
+      if (Math.abs(o.x - a.x) < cw * 5 && Math.abs(o.y - a.y) < ch * 4) {
+        a.dir = o.x > a.x ? 1 : -1
+        if (p.feed && canFeed(o)) { feed(a, o, events); return }
+        a.mode = "look"; a.t = 1.5; a.pose = "up"; a.cool = 10; events.push({ type: "wave", x: a.x, y: a.y, who: o.kind }); return
+      }
     }
   }
   if (a.cool > 0) a.cool -= dt
+  if (!a.returning && (a.mode === "walk" || a.mode === "idle") && steerGoal(F, s, a, dt, p, home)) return
   // Now and then, a ledge high above that's out of jumping reach: ladder.
-  if (p.ladders && !a.returning && a.mode === "walk" && !a.skates && (a.ladCool || 0) <= 0 && random() < dt * 0.15) {
+  if (p.ladders && !a.returning && a.mode === "walk" && !a.skates && (a.ladCool || 0) <= 0 && random() < dt * (a.goal === "high" ? 0.8 : a.goal === "low" ? 0 : 0.15)) {
     a.ladCool = 6
     var hi = ladderUp(F, s, a.i, p.jumpUp || 6)
     if (hi >= 0) { startLadder(F, s, a, hi, p); a.ladCool = 40; return }
@@ -468,7 +497,11 @@ function stepExplorer(F, s, a, dt, p, events, home) {
   if (!a.returning && (a.mode === "walk" || a.mode === "idle")) a.dir = a.heading
   var before = a.mode
   walkBasic(F, s, a, dt, p, events, p.speed * 0.75 * (a.skates ? 1.8 : 1))
-  if (!a.returning && before === "walk" && a.mode === "idle" && a.dir !== a.heading) a.heading = a.dir
+  if (!a.returning && before === "walk" && a.mode === "idle" && a.dir !== a.heading) {
+    // Nowhere further to go this way: a "far" explorer has arrived.
+    if (a.goal === "far") { a.returning = true; a.homeFor = 0 }
+    a.heading = a.dir
+  }
   if (!a.returning && a.mode === "idle") a.t = Math.min(a.t, 0.6)
   if (a.skates && a.mode === "walk") a.phase -= dt * 0.75 * p.speed * 0.25 // long glides, not quick steps
   a.pose = a.mode === "jump" ? "up" : a.mode === "fall" ? "tuck" : a.skates && a.mode === "walk" ? "skate" : ""
@@ -478,4 +511,58 @@ function startLadder(F, s, a, target, p) {
   var x = (F.colOf(s, target) + 0.5) * p.cw
   a.x = x; a.dir = 1; a.mode = "ladder"
   a.lad = { x: x, top: F.surfaceY(s, target, p.ch), bottom: a.y, shown: 0, stage: "lean", t: 0, target: target }
+}
+
+// Animals an explorer can feed: reindeer (a carrot), foxes and penguins (a
+// fish), when they're standing about rather than mid-jump.
+function canFeed(o) {
+  var r = o.ref
+  if (!r || r.gone || r.fedFor > 0) return false
+  if (o.kind === "fox" || o.kind === "penguin") return r.mode === "walk" || r.mode === "idle"
+  return (o.kind === "" || o.kind === "calf" || o.kind === "cow" || o.kind === "bull" || o.kind === "deer") && r.mode !== "jump" && r.mode !== "fall" && r.mode !== "slip"
+}
+function feed(a, o, events) {
+  var r = o.ref, fish = o.kind === "fox" || o.kind === "penguin"
+  a.mode = "feed"; a.t = 4; a.pose = "feed"; a.food = fish ? "fish" : "carrot"; a.cool = 12; a.fed++
+  r.dir = a.x > r.x ? 1 : -1
+  if (fish) { r.mode = "idle"; r.t = 4.2 } else { r.mode = "fed"; r.t = 4.2 }
+  r.fedFor = 20 // don't feed the same animal again straight away
+  events.push({ type: "feed", x: a.x, y: a.y, who: o.kind || "reindeer" })
+  // The animal-seeker heads home after feeding a few.
+  if (a.goal === "animals" && a.fed >= 3) { a.returning = true; a.homeFor = 0 }
+}
+
+// Steer toward the explorer's goal; true if it started a move this step.
+function steerGoal(F, s, a, dt, p, home) {
+  var random = p.random, cw = p.cw, ch = p.ch, row = Math.floor(a.i / s.w)
+  function hopToward(better) {
+    var j = F.findJump(s, a.i, a.dir, random, true, p.jumpUp)
+    if (j < 0 || !better(Math.floor(j / s.w))) j = F.findJump(s, a.i, -a.dir, random, true, p.jumpUp)
+    if (j >= 0 && better(Math.floor(j / s.w))) { F.startJump(s, a, j, cw, ch); a.pose = "up"; return true }
+    return false
+  }
+  if (a.goal === "high") {
+    if (random() < dt * 1.2 && hopToward(function(r) { return r < row })) return true
+    if (row < 6) { a.returning = true; a.homeFor = 0 } // reached the top
+  } else if (a.goal === "low") {
+    if (random() < dt * 1.2 && hopToward(function(r) { return r > row })) return true
+    if (row > s.h - 6) { a.returning = true; a.homeFor = 0 }
+  } else if (a.goal === "far") {
+    var c = a.i % s.w
+    if ((a.heading < 0 && c < 4) || (a.heading > 0 && c > s.w - 5)) { a.returning = true; a.homeFor = 0 }
+  } else if (a.goal === "animals") {
+    // Make for the nearest animal that can be fed, hopping toward its line.
+    var best = null, bd = 1e9, list = p.others || []
+    for (var k = 0; k < list.length; k++) {
+      if (!canFeed(list[k])) continue
+      var d = Math.abs(list[k].x - a.x) + Math.abs(list[k].y - a.y) * 2
+      if (d < bd) { bd = d; best = list[k] }
+    }
+    if (best) {
+      a.heading = best.x > a.x ? 1 : -1
+      var trow = Math.floor(best.y / ch) - 1
+      if (Math.abs(trow - row) > 1 && random() < dt * 1.5 && hopToward(function(r) { return Math.abs(r - trow) < Math.abs(row - trow) })) return true
+    }
+  }
+  return false
 }

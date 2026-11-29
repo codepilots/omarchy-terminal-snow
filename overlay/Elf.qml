@@ -19,6 +19,7 @@ Item {
   property string pose: ""       // up, feed, carry, pack, sweep, brace, bow, climb, tuck, lie, angel, kneel, skate, walking
   property string bubble: ""     // speech bubble text
   property bool skates: false
+  property string food: "carrot"   // what it holds out when feeding: carrot or fish
   readonly property bool walking: mode === "walk" || pose === "walking" || pose === "carry" || pose === "skate"
   readonly property bool lying: pose === "lie" || pose === "angel"
 
@@ -61,8 +62,15 @@ Item {
     Rectangle { x: -0.28 * elf.u; width: 0.56 * elf.u; height: 1.55 * elf.u; radius: width / 2; color: arm.front ? "#27ae60" : "#1e8449" }
     Rectangle { x: -0.3 * elf.u; y: 1.35 * elf.u; width: 0.6 * elf.u; height: width; radius: width / 2; color: "#f2c9a0" }
     // A carrot for a reindeer.
-    Rectangle { visible: arm.front && elf.pose === "feed"; x: -0.15 * elf.u; y: 1.7 * elf.u; width: 0.4 * elf.u; height: 1.2 * elf.u; radius: width / 2; color: "#e67e22" }
-    Rectangle { visible: arm.front && elf.pose === "feed"; x: -0.2 * elf.u; y: 1.5 * elf.u; width: 0.5 * elf.u; height: 0.35 * elf.u; color: "#27ae60" }
+    Rectangle { visible: arm.front && elf.pose === "feed" && elf.food !== "fish"; x: -0.15 * elf.u; y: 1.7 * elf.u; width: 0.4 * elf.u; height: 1.2 * elf.u; radius: width / 2; color: "#e67e22" }
+    Rectangle { visible: arm.front && elf.pose === "feed" && elf.food !== "fish"; x: -0.2 * elf.u; y: 1.5 * elf.u; width: 0.5 * elf.u; height: 0.35 * elf.u; color: "#27ae60" }
+    // A fish, held by the tail, for foxes and penguins.
+    Item {
+      visible: arm.front && elf.pose === "feed" && elf.food === "fish"
+      Rectangle { x: -0.3 * elf.u; y: 1.65 * elf.u; width: 0.6 * elf.u; height: 1.5 * elf.u; radius: width / 2; color: "#7fa3b8"; border.color: "#4f7287"; border.width: 0.5 }
+      Rectangle { x: -0.35 * elf.u; y: 1.45 * elf.u; width: 0.7 * elf.u; height: 0.32 * elf.u; radius: height / 2; color: "#4f7287" }
+      Rectangle { x: 0.02 * elf.u; y: 2.7 * elf.u; width: Math.max(0.6, 0.14 * elf.u); height: width; radius: width / 2; color: "#1b1b1b" }
+    }
     // A broom.
     Item {
       visible: arm.front && elf.pose === "sweep"

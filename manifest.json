@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.codepilots.terminal-snow",
   "name": "Terminal Snow",
-  "version": "0.20.2",
+  "version": "0.20.3",
   "author": "Autumn Thomson",
   "license": "MIT",
   "description": "Snow that falls on your terminals and settles on the text: drifts, ice and icicles, plus optional trees, fairy lights, reindeer, an elf village, arctic foxes, owls, penguins, seals and visits from Santa. A click-through overlay.",

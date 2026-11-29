@@ -767,7 +767,7 @@ Item {
         snowyCells: S ? S.active.length : 0, icePools: S ? S.pools.length : 0, icicles: ic, lineCells: pane.lineCells,
         village: pane.villageOn ? pane.houses.length : 0, elves: pane.elves.length, snowmen: pane.world.snowmen.length,
         trees: pane.trees.length, reindeer: pane.faunaOn ? pane.deer.length : 0,
-        explorers: wildlife.explorers.map(function(a) { return { col: a.i % S.w, row: Math.floor(a.i / S.w), mode: a.mode, home: a.returning, ladder: !!a.lad, skates: !!a.skates } }),
+        explorers: wildlife.explorers.map(function(a) { return { col: a.i % S.w, row: Math.floor(a.i / S.w), mode: a.mode, home: a.returning, ladder: !!a.lad, skates: !!a.skates, goal: a.goal, fed: a.fed || 0 } }),
         villageRow: pane.villageSite ? pane.villageSite.row : -1, foxes: wildlife.foxes.length, owls: wildlife.owls.length, penguins: wildlife.penguins.length, seals: wildlife.seals.length, santa: !!wildlife.santa })
     }
     function onElfRequest(kind) {
