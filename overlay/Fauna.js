@@ -252,7 +252,7 @@ function mossBlobs(s, m, cw, ch) {
   function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
   var colours = ["#a8c46a", "#c3d68a", "#8fae5a", "#d7e3a3", "#b5cf78"]
   var gx = (colOf(s, m.i) + 0.5) * cw, gy = (rowOf(s, m.i) + 1) * ch
-  var size = 0.35 + 0.65 * m.amount
+  var size = (0.35 + 0.65 * m.amount) * 0.65   // a small tuft, not a bush
   var out = [{ x: gx, y: gy - cw * 0.15, r: cw * 2.4 * size, colour: "#3d4a2a", shadow: true }]
   for (var k = 0; k < 9; k++) {
     var r = cw * (0.6 + rnd() * 0.5) * size

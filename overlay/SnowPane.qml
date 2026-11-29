@@ -1048,7 +1048,8 @@ Item {
           x: modelData.x - modelData.r
           width: modelData.r * 2; height: modelData.shadow ? modelData.r * 0.7 : width; radius: modelData.r
           y: modelData.shadow ? modelData.y - modelData.r * 0.35 : modelData.y - modelData.r
-          color: modelData.colour
+          // Darkened at night like the trees and creatures.
+          color: pane.snow.night > 0.01 ? Qt.tint(modelData.colour, Qt.rgba(0.04, 0.06, 0.14, 0.58 * pane.snow.night)) : modelData.colour
           opacity: modelData.shadow ? 0.55 : 1
         }
       }
