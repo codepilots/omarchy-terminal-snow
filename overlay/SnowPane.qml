@@ -52,6 +52,19 @@ Item {
 
   // ---- falling snow --------------------------------------------------------
 
+  // ---- while you type ----------------------------------------------------------
+  // The focused window's text changed in the last few seconds: stop new snow
+  // falling there ("pause"), and fade what's there so the text is readable
+  // ("fade", the default).
+  property real changedAt: 0
+  readonly property bool focused: pane.snow.activeAddress !== "" && pane.snow.activeAddress === pane.address
+  property bool recentlyChanged: false
+  onChangedAtChanged: pane.recentlyChanged = true
+  Timer { id: busyOff; interval: 5000; onTriggered: pane.recentlyChanged = false }
+  readonly property bool busy: pane.cfg.whileTyping !== "normal" && pane.focused && pane.recentlyChanged
+  opacity: pane.busy && pane.cfg.whileTyping === "fade" ? 0.3 : 1
+  Behavior on opacity { NumberAnimation { duration: 600; easing.type: Easing.InOutQuad } }
+
   ParticleSystem { id: system; anchors.fill: parent; running: pane.running }
 
   ImageParticle {
@@ -65,6 +78,7 @@ Item {
 
   Emitter {
     system: system
+    enabled: !pane.busy
     x: -pane.width * 0.4
     y: -20
     width: pane.width * 1.8
@@ -123,27 +137,39 @@ Item {
     system: system
     enabled: pane.settling && pane.drift !== null
     anchors.fill: parent
+    // Runs every second frame (on the distance flakes fell over both), with
+    // the ledge test inlined: this loop touches every flake, so it was the
+    // main thread's biggest cost.
+    property bool skip: false
+    property real dtAcc: 0
     onAffectParticles: function(particles, dt) {
       var S = pane.drift
       if (!S) return
-      var cw = pane.cellW, ch = pane.cellH
+      dtAcc += dt
+      skip = !skip
+      if (skip) return
+      var span = dtAcc
+      dtAcc = 0
+      var cw = pane.cellW, ch = pane.cellH, W = S.w, H = S.h, base = S.isBase, n = W * H
       var amount = 0.16 * pane.preset.size * pane.preset.size * pane.cfg.flakeScale * pane.cfg.flakeScale / cw
       var landed = false
       for (var i = 0; i < particles.length; i++) {
         var p = particles[i]
-        if (p.vy <= 0) continue
+        var vy = p.vy
+        if (vy <= 0) continue
         var cx = Math.floor(p.x / cw)
-        if (cx < 0 || cx >= S.w) continue
-        var yPrev = p.y - p.vy * dt
+        if (cx < 0 || cx >= W) continue
+        var py = p.y, yPrev = py - vy * span
         var hit = -1
-        // Every cell crossed this frame, so fast flakes can't skip a ledge.
-        var y1 = Math.min(Math.floor(p.y / ch), S.h - 1)
+        // Every cell crossed since the last check, so fast flakes can't skip a ledge.
+        var y1 = Math.min(Math.floor(py / ch), H - 1)
         for (var cy = Math.max(0, Math.floor(yPrev / ch)); cy <= y1; cy++) {
-          if (Drift.isLedge(S, cx, cy)) { hit = cy; break }
+          var j = cy * W + cx
+          if (base[j] === 1 || (j + W < n && base[j + W] === 1)) { hit = cy; break }
         }
-        if (hit < 0) {
-          var tall = Drift.hitsDrift(S, cx, yPrev, p.y, ch)
-          if (tall >= 0) hit = Math.floor(tall / S.w)
+        if (hit < 0 && S.tall && S.tall[cx]) {
+          var tall = Drift.hitsDrift(S, cx, yPrev, py, ch)
+          if (tall >= 0) hit = Math.floor(tall / W)
         }
         if (hit < 0) continue
         // Clumps (big particles) carry more snow, and land with a thud. They
@@ -328,8 +354,12 @@ Item {
   Wildlife { id: wildlife; pane: pane }
   function sprayAt(n, x, y) { spray.burst(n, x, y) }
   // A little twinkle where a visitor appears or leaves.
-  function sparkle(x, y) { twinkles.burst(14, x, y) }
-  ParticleSystem { id: twinkleSystem; anchors.fill: parent; running: pane.running }
+  function sparkle(x, y) { pane.twinkling = true; twinkleOff.restart(); twinkles.burst(14, x, y) }
+  // Only runs for a moment after a sparkle (an idle particle system still
+  // ticks every frame).
+  property bool twinkling: false
+  Timer { id: twinkleOff; interval: 1500; onTriggered: pane.twinkling = false }
+  ParticleSystem { id: twinkleSystem; anchors.fill: parent; running: pane.running && pane.twinkling }
   ImageParticle { system: twinkleSystem; source: Qt.resolvedUrl("flake.png"); color: "#ffe9a8"; colorVariation: 0.2; entryEffect: ImageParticle.Scale }
   Emitter {
     id: twinkles
@@ -533,7 +563,7 @@ Item {
   }
 
   Timer {
-    interval: 33
+    interval: Math.round(1000 / pane.cfg.animationRate)
     repeat: true
     running: pane.villageOn && pane.running && pane.elves.length > 0 && pane.drift !== null
     onTriggered: {
@@ -764,7 +794,7 @@ Item {
       var S = pane.drift, ic = 0
       if (S) for (var k = 0; k < S.bases.length; k++) if (S.icicle[S.bases[k]] > 0.6) ic++
       pane.snow.statsOut.push({ window: pane.stableId, w: Math.round(pane.width), h: Math.round(pane.height), ledgeCells: S ? S.bases.length : 0,
-        snowyCells: S ? S.active.length : 0, icePools: S ? S.pools.length : 0, icicles: ic, lineCells: pane.lineCells,
+        snowyCells: S ? S.active.length : 0, focused: pane.focused, busy: pane.busy, opacity: Math.round(pane.opacity * 100) / 100, icePools: S ? S.pools.length : 0, icicles: ic, lineCells: pane.lineCells,
         village: pane.villageOn ? pane.houses.length : 0, elves: pane.elves.length, snowmen: pane.world.snowmen.length,
         trees: pane.trees.length, reindeer: pane.faunaOn ? pane.deer.length : 0,
         explorers: wildlife.explorers.map(function(a) { return { col: a.i % S.w, row: Math.floor(a.i / S.w), mode: a.mode, home: a.returning, ladder: !!a.lad, skates: !!a.skates, goal: a.goal, fed: a.fed || 0 } }),
@@ -868,7 +898,7 @@ Item {
   }
 
   Timer {
-    interval: 33
+    interval: Math.round(1000 / pane.cfg.animationRate)
     repeat: true
     running: pane.faunaOn && pane.running && pane.deer.length > 0
     onTriggered: {
@@ -1116,6 +1146,7 @@ Item {
         if (text === pane.lastScan) { scanTimer.interval = Math.min(12000, scanTimer.interval + 3000); return }
         scanTimer.interval = 1200 // content is moving: look again soon
         pane.lastScan = text
+        pane.changedAt = Date.now(); busyOff.restart()
         var decoded = Model.decodeLedges(text)
         if (pane.settling) pane.ledges = decoded
       }

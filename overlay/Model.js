@@ -63,15 +63,24 @@ function num(v) {
 // Snow panes for one monitor, in that monitor's local logical coordinates.
 // `clients` are Hyprland IPC window objects (lastIpcObject), `monitorIpc`
 // the monitor's IPC object.
-function panesFor(clients, monitorIpc, patterns) {
+function panesFor(clients, monitorIpc, patterns, snowFullscreen) {
   if (!monitorIpc) return []
   var mx = num(monitorIpc.x) || 0
   var my = num(monitorIpc.y) || 0
   var ws = monitorIpc.activeWorkspace ? num(monitorIpc.activeWorkspace.id) : NaN
   var special = monitorIpc.specialWorkspace ? num(monitorIpc.specialWorkspace.id) : 0
   var out = []
+  // A fullscreen window hides the rest of its workspace: only it can show
+  // snow, and only if snowFullscreen.
+  var full = null
+  for (var f = 0; f < clients.length; f++) {
+    var fc = clients[f]
+    if (fc && fc.fullscreen > 0 && fc.workspace && num(fc.workspace.id) === ws && fc.mapped !== false) full = fc
+  }
+  if (full && !snowFullscreen) return []
   for (var i = 0; i < clients.length && out.length < 64; i++) {
     var c = clients[i]
+    if (full && c !== full) continue
     if (!c || typeof c !== "object") continue
     if (c.mapped === false || c.hidden === true) continue
     var w = c.workspace ? num(c.workspace.id) : NaN
@@ -158,6 +167,9 @@ function buildConfig(s, themeRgb) {
     villageHouses: clampInt(s.villageHouses, 2, 10, 5),
     elves: clampInt(s.elves, 0, 15, 5),
     villageSmoke: s.villageSmoke !== false,
+    snowFullscreen: s.snowFullscreen === true,
+    animationRate: clampInt(s.animationRate, 10, 30, 20),
+    whileTyping: ["normal", "pause", "fade"].indexOf(s.whileTyping) >= 0 ? s.whileTyping : "fade",
     carols: s.carols !== false,
     carolMinutes: clampInt(s.carolMinutes, 2, 60, 10),
     carolVolume: clampInt(s.carolVolume, 0, 100, 50),

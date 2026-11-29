@@ -69,7 +69,7 @@ Panel {
     "blower", "blowerRadius", "blowerStrength", "thud", "thudVolume", "avalanches", "trees", "treeStyle", "treeCount", "treeSize", "treeLights",
     "reindeer", "reindeerCount", "reindeerSize", "rudolph", "mossCount",
     "village", "villageHouses", "elves", "villageSmoke", "carols", "carolMinutes", "carolVolume",
-    "steadySeconds", "reindeerJump", "reindeerSounds", "ice", "iceMinutes", "icicles", "iciclesTop", "icicleLength", "fairyLights", "lightsDistance", "explorers", "elfChat", "elfFriends", "elfGym", "snowmen", "snowAngels", "sweeping", "feedReindeer", "ladders", "skating", "santa", "santaMinutes", "foxes", "foxCount", "owls", "owlCount", "penguins", "penguinCount", "penguinHats", "seals", "animalVolume"]
+    "steadySeconds", "reindeerJump", "reindeerSounds", "ice", "iceMinutes", "icicles", "iciclesTop", "icicleLength", "fairyLights", "lightsDistance", "explorers", "snowFullscreen", "whileTyping", "animationRate", "elfChat", "elfFriends", "elfGym", "snowmen", "snowAngels", "sweeping", "feedReindeer", "ladders", "skating", "santa", "santaMinutes", "foxes", "foxCount", "owls", "owlCount", "penguins", "penguinCount", "penguinHats", "seals", "animalVolume"]
   ShellIpc {
     target: "io.github.codepilots.terminal-snow-config"
     function set(key: string, value: string): string {
@@ -345,6 +345,17 @@ Panel {
             }
             SliderRow { label: strings.t("panel.strength"); key: "windStrength"; minimum: 0; maximum: 100; step: 5; value: root.cfg.windStrength }
             SliderRow { label: strings.t("panel.gusts"); key: "gusts"; minimum: 0; maximum: 100; step: 5; value: root.cfg.gusts }
+            Header { text: strings.t("panel.comfort") }
+            ChoiceRow {
+              label: strings.t("panel.whileTyping"); key: "whileTyping"; value: root.cfg.whileTyping
+              options: [
+                { value: "normal", label: strings.t("typing.normal") },
+                { value: "pause", label: strings.t("typing.pause") },
+                { value: "fade", label: strings.t("typing.fade") }
+              ]
+            }
+            SwitchRow { label: strings.t("panel.snowFullscreen"); key: "snowFullscreen"; checked: root.cfg.snowFullscreen }
+            SliderRow { label: strings.t("panel.animationRate"); key: "animationRate"; unit: strings.t("unit.perSecond"); minimum: 10; maximum: 30; step: 5; value: root.cfg.animationRate }
           }
 
           // ---- Drifts: settling

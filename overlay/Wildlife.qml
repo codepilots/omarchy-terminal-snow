@@ -144,7 +144,7 @@ Item {
 
   readonly property bool anyone: wild.foxes.length + wild.penguins.length + wild.owls.length + wild.seals.length + wild.explorers.length > 0 || wild.santa !== null
   Timer {
-    interval: 33
+    interval: Math.round(1000 / wild.cfg.animationRate)
     repeat: true
     running: wild.live && wild.anyone
     onTriggered: {

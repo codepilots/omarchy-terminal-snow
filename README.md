@@ -65,7 +65,7 @@ Disabling or removing the plugin stops the overlay within a few seconds. The ove
 
 ## CPU
 
-Expect roughly 20–80% of one CPU core while it snows. It depends on how many windows, trees and animals you have; with a few windows and the default extras, it measured about 40%. Turn down the tree count, animals or flake size on a slow machine. The overlay runs in its own process with a 900 MB memory limit, so it can't stall the bar.
+Expect roughly 20–65% of one CPU core while it snows, less while you're typing (the window you type in stops snowing). It depends on how many windows, trees and animals you have. The Animation rate setting (Snow tab) trades smoothness of the elves and animals for CPU. Turn down the tree count, animals or flake size on a slow machine. The overlay runs in its own process with a 900 MB memory limit, so it can't stall the bar.
 
 ## Layout
 

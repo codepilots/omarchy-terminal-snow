@@ -57,6 +57,20 @@ The ideas list Terminal Snow was built from, grouped by theme. Wording is kept c
 
 - [x] **L1 Static-text ledges.** *(0.19.0: `steadySeconds` (0-60): text must stay put that long before it holds snow.)* A setting so text only counts as a ledge once it has stayed put for n seconds.
 
+## Round 2 (suggested 2026-11-29)
+
+- [x] **P1 Performance pass.** *(0.21.0: elves and animals update at `animationRate` (10-30/s, default 20, was 30) — the biggest lever, 78% → 63% of a core here; the landing check runs every second frame with the ledge test inlined; the sparkle particle system sleeps when idle.)*
+- [x] **P2 Pause when busy.** *(0.21.0: no snow while a window is fullscreen (`snowFullscreen` to allow it); `whileTyping` stops new snow in the focused window while its text is changing.)*
+- [x] **P3 Readability guard.** *(0.21.0: `whileTyping` = fade (default) also fades that window's snow, drifts, icicles and animals to 30% until the text has been still for 5 s. Drift height over text was already capped by `driftHeight`.)*
+- [ ] **W1 Day and night.** Dimmer scene after dark: brighter cabin windows and lights, more owls, elves go to bed.
+- [ ] **W2 Changing weather.** Flurry to blizzard and back over ~20 minutes, on a timer (no network).
+- [ ] **W3 Christmas countdown.** The village gets busier through December; Santa's sleigh crosses the sky on the 24th.
+- [ ] **E11 Elves react to your terminal.** A shell hook (instructions only) tells the elves when a command succeeds or fails.
+- [ ] **E12 Snowball fights.**
+- [ ] **E13 Sledging.** Elves and penguins sledge down long slopes.
+- [ ] **E14 Footprints** in deep snow, filling in again.
+- [ ] **M1 Animated preview** (GIF/MP4) for the README.
+
 ## Suggested order (done)
 
 These are dependencies and cheap wins first, not priorities:

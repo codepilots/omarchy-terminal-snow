@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.codepilots.terminal-snow",
   "name": "Terminal Snow",
-  "version": "0.20.3",
+  "version": "0.21.0",
   "author": "Autumn Thomson",
   "license": "MIT",
   "description": "Snow that falls on your terminals and settles on the text: drifts, ice and icicles, plus optional trees, fairy lights, reindeer, an elf village, arctic foxes, owls, penguins, seals and visits from Santa. A click-through overlay.",
@@ -98,7 +98,10 @@
       "seals": false,
       "animalVolume": 50,
       "explorers": 2,
-      "icicleLength": 24
+      "icicleLength": 24,
+      "snowFullscreen": false,
+      "whileTyping": "fade",
+      "animationRate": 20
     },
     "schema": [
       {
@@ -623,6 +626,34 @@
         "min": 0,
         "max": 100,
         "step": 5
+      },
+      {
+        "key": "whileTyping",
+        "type": "enum",
+        "label": "While you type",
+        "defaultValue": "fade",
+        "options": [
+          "normal",
+          "pause",
+          "fade"
+        ],
+        "description": "In the window you're typing in: keep snowing, stop new snow, or stop it and fade the snow that's there."
+      },
+      {
+        "key": "snowFullscreen",
+        "type": "boolean",
+        "label": "Snow on fullscreen windows",
+        "defaultValue": false
+      },
+      {
+        "key": "animationRate",
+        "type": "integer",
+        "label": "Animation rate (updates per second)",
+        "min": 10,
+        "max": 30,
+        "step": 5,
+        "defaultValue": 20,
+        "description": "How often elves and animals move. Lower uses less CPU; falling snow always runs at the display's rate."
       }
     ]
   }

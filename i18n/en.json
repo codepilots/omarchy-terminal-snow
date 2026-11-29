@@ -115,5 +115,13 @@
   "panel.owlCount": "Owls",
   "panel.penguinCount": "Penguins",
   "panel.explorers": "Explorers (leave the village)",
-  "panel.icicleLength": "Longest icicles"
+  "panel.icicleLength": "Longest icicles",
+  "panel.comfort": "Comfort and performance",
+  "panel.whileTyping": "While you type",
+  "typing.normal": "Keep snowing",
+  "typing.pause": "Stop snow",
+  "typing.fade": "Stop and fade",
+  "panel.snowFullscreen": "Snow on fullscreen windows",
+  "panel.animationRate": "Animation rate",
+  "unit.perSecond": " /s"
 }

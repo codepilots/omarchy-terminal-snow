@@ -138,6 +138,21 @@ ShellRoot {
   property bool carolBusy: false
   property bool carolPlaying: false
   property int carolRequest: 0
+  // The focused window (for pausing snow while you type in it).
+  // activeToplevel is only known after the first focus change, so fall back
+  // to the window with focusHistoryID 0.
+  readonly property string activeAddress: {
+    root.geometryTick
+    var at = Hyprland.activeToplevel
+    if (at && at.lastIpcObject && at.lastIpcObject.address) return String(at.lastIpcObject.address)
+    if (at && at.address) return "0x" + String(at.address).replace(/^0x/, "")
+    var list = Hyprland.toplevels.values
+    for (var i = 0; i < list.length; i++) {
+      var o = list[i].lastIpcObject
+      if (o && o.focusHistoryID === 0) return String(o.address || "")
+    }
+    return ""
+  }
   signal carolEnded()
   signal elfRequest(string kind)
   property string elfReply: "no village"
@@ -264,7 +279,7 @@ ShellRoot {
           var clients = []
           var list = Hyprland.toplevels.values
           for (var i = 0; i < list.length; i++) if (list[i].lastIpcObject) clients.push(list[i].lastIpcObject)
-          return Model.panesFor(clients, win.monitor.lastIpcObject, root.patterns)
+          return Model.panesFor(clients, win.monitor.lastIpcObject, root.patterns, root.config.snowFullscreen)
         }
 
         // Update in place so panes (and their snow) survive each refresh.
