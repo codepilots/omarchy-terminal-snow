@@ -22,7 +22,7 @@ SOFTWARE.
 
 ---
 
-Carols
+Carols (SPDX identifier: LicenseRef-TerminalSnow-Carols)
 
 The MIT licence above does not cover the carols in overlay/carols/. They were
 generated with ElevenLabs (https://elevenlabs.io) and are AI-generated.

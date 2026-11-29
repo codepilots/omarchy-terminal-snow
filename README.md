@@ -115,7 +115,7 @@ omarchy plugin validate .
 
 ## Licence and credits
 
-- **Code:** MIT. See `LICENSE`.
+- **Code:** MIT. See `LICENSE`. The manifest says `MIT AND LicenseRef-TerminalSnow-Carols`: MIT for everything except the carols, which have their own terms.
 - **Sound effects:** MIT, like the code. The animal calls, thuds, rumble and sparkle (`overlay/sounds/`, `overlay/*.wav`) were made with [Stable Audio Open](https://huggingface.co/stabilityai/stable-audio-open-1.0), run locally with `tools/sao.py`. Santa's "ho ho ho" is a real recording.
 - **Carols are not covered by the MIT licence.** The carols (`overlay/carols/`) are AI-generated, made with [ElevenLabs](https://elevenlabs.io).
   - You may use and redistribute them only as part of Terminal Snow, or a modified version of it.
