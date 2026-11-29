@@ -318,3 +318,58 @@ function mixHex(a, b, t) {
   for (var i = 0; i < 3; i++) { var v = Math.round(lerp(ch(a, i), ch(b, i), t)); out += (v < 16 ? "0" : "") + v.toString(16) }
   return out
 }
+
+// ---- telling typing from other changes ---------------------------------------------
+
+// Did the window change the way typing changes it? Typing (or deleting) grows
+// or shrinks the end of a single line; program output scrolls or rewrites many
+// lines, and spinners, clocks and blinking cursors change a line in place or
+// flip back and forth. prev/next are decoded ledges, older is the scan before
+// prev (or null), lineCells is grid rows per text line.
+function typingChange(older, prev, next, lineCells) {
+  if (!prev || !next || prev.w !== next.w || prev.h !== next.h) return false
+  var w = next.w
+  function rows(d) {
+    var m = {}
+    for (var i = 0; i < d.bases.length; i++) {
+      var r = Math.floor(d.bases[i] / w), c = d.bases[i] % w
+      if (!m[r]) m[r] = []
+      m[r].push(c)
+    }
+    for (var k in m) m[k].sort(function(a, b) { return a - b })
+    return m
+  }
+  function same(a, b) { if (!a || !b) return a === b; if (a.length !== b.length) return false; for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true }
+  // A blinking cursor or a two-frame spinner: back to how it was two scans ago.
+  if (older && older.w === w && older.h === next.h && older.bases.length === next.bases.length) {
+    var back = true
+    for (var q = 0; q < next.bases.length; q++) if (older.bases[q] !== next.bases[q]) { back = false; break }
+    if (back) return false
+  }
+  var a = rows(prev), b = rows(next), changed = [], seen = {}
+  for (var r1 in a) { seen[r1] = 1; if (!same(a[r1], b[r1])) changed.push(Number(r1)) }
+  for (var r2 in b) if (!seen[r2] && !same(a[r2], b[r2])) changed.push(Number(r2))
+  if (changed.length === 0) return false
+  changed.sort(function(x, y) { return x - y })
+  var lc = lineCells || 4
+  if (changed[changed.length - 1] - changed[0] > Math.max(1, lc * 0.75)) return false   // more than one line
+  // Letter tops can land in different grid rows from scan to scan, so treat
+  // the line as one band: which columns have ink anywhere in it.
+  function band(m) {
+    var cols = {}, end = -1
+    for (var r = changed[0]; r <= changed[changed.length - 1]; r++) {
+      var list = m[r] || []
+      for (var i = 0; i < list.length; i++) { cols[list[i]] = 1; if (list[i] > end) end = list[i] }
+    }
+    return { cols: cols, end: end }
+  }
+  var A = band(a), Bn = band(b)
+  if (A.end < 0 || Bn.end < 0) return false                         // a line appeared or vanished
+  var moved = Math.abs(Bn.end - A.end)
+  // Up to ~40 characters between scans (a character is about half a line height wide).
+  if (moved < 1 || moved > Math.max(24, 40 * 0.55 * lc)) return false   // in place, or a burst of output
+  // Everything left of the edit stays put (allowing a couple of cells of noise).
+  var upto = Math.min(A.end, Bn.end) - 2, diff = 0
+  for (var c = 0; c <= upto; c++) if (!!A.cols[c] !== !!Bn.cols[c]) diff++
+  return diff <= 2
+}

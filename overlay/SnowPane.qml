@@ -58,6 +58,8 @@ Item {
   // falling there ("pause"), and fade what's there so the text is readable
   // ("fade", the default).
   property real changedAt: 0
+  property var scanPrev: null
+  property var scanOlder: null
   readonly property bool focused: pane.snow.activeAddress !== "" && pane.snow.activeAddress === pane.address
   property bool recentlyChanged: false
   onChangedAtChanged: pane.recentlyChanged = true
@@ -1232,8 +1234,11 @@ Item {
         if (text === pane.lastScan) { scanTimer.interval = Math.min(12000, scanTimer.interval + 3000); return }
         scanTimer.interval = 1200 // content is moving: look again soon
         pane.lastScan = text
-        pane.changedAt = Date.now(); busyOff.restart()
         var decoded = Model.decodeLedges(text)
+        // Only count it as typing when it looks like typing (see Model.typingChange).
+        var typed = Model.typingChange(pane.scanOlder, pane.scanPrev, decoded, pane.lineCells)
+        if (typed) { pane.changedAt = Date.now(); busyOff.restart() }
+        pane.scanOlder = pane.scanPrev; pane.scanPrev = decoded
         if (pane.settling) pane.ledges = decoded
       }
     }
