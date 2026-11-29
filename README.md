@@ -1,0 +1,96 @@
+# Terminal Snow
+
+![Terminal Snow](preview.png)
+
+An Omarchy shell plugin that draws snowfall over your terminal and TUI windows. The snow settles on text, lines or a colour you choose. The drifts slump, blow in the wind, slide off in small avalanches and slowly melt. Snow that lies long enough turns to ice, and icicles grow underneath as it melts.
+
+All of these extras can be switched on or off:
+
+- A Christmas-tree forest with fairy lights.
+- Reindeer that graze moss.
+- An elf village of log cabins. The elves chat, sing carols, build snowmen, make snow angels, sweep their doorsteps, climb ladders, skate, feed the reindeer, and go off exploring.
+- Arctic foxes, snowy owls, penguins and seals.
+- Visits from Santa.
+- A snow blower that follows your mouse pointer.
+- Sounds.
+
+It is a click-through overlay. It never takes keyboard input or focus, and it only runs while the snow is switched on.
+
+## Requirements
+
+- Omarchy Quattro (Quickshell shell, Hyprland), with a systemd user session.
+- `grim`, to read window contents. Omarchy includes it.
+- `python3`, to find ledges in the window image. Standard library only.
+- PipeWire's `pw-play`, for the animal and Santa sounds. Omarchy includes it. Without it, those sounds are simply skipped.
+
+There are no other dependencies, no network access while running, and no `sudo`.
+
+## Install
+
+```sh
+omarchy plugin add https://github.com/codepilots/omarchy-terminal-snow --enable
+```
+
+You can also install it from the plugin marketplace. Then:
+
+- Click the snowflake in the bar to open the settings.
+- Right-click it to turn the snow on or off.
+
+## Remove
+
+```sh
+omarchy plugin remove io.github.codepilots.terminal-snow
+rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/terminal-snow.json"   # optional: saved on/off state
+```
+
+Disabling or removing the plugin stops the overlay within a few seconds. The overlay runs as a transient systemd user unit, `terminal-snow-overlay.service`, created with `systemd-run` when you switch the snow on. No unit file is written, so nothing is left in `~/.config/systemd`. The plugin only changes its own entry in `shell.json`, and only when you change a setting.
+
+## Privacy and permissions
+
+- **Window capture:** to find where snow can settle, the overlay captures each matching window every few seconds with `grim -T <window>`. It captures at a reduced size of one pixel per 4×4-pixel cell. A local Python helper turns the image into ledge positions.
+- **Nothing is saved or sent.** Images go straight from `grim` into that helper and are never written to disk or sent over the network.
+- **Which windows:** only windows whose class matches the Windows tab list are captured. The default list covers foot, Alacritty, kitty, Ghostty and Omarchy's TUIs.
+- **Mouse pointer:** the snow blower reads the pointer position from Hyprland's socket, and only while the blower is on.
+- **Friends' names:** the names the elves gossip about are a setting, kept in your `shell.json`.
+
+## Control
+
+- **Settings:** left-click the bar button for the panel, which has tabs for Snow, Drifts, Extras, Village, Animals and Windows. Right-click toggles the snow.
+- **Settings from scripts or keybinds:** `omarchy-shell io.github.codepilots.terminal-snow-config set <key> <value>`, or `get` to read them all.
+- **Make something happen now,** for example from a keybind: `quickshell ipc --path <plugin dir>/overlay call terminal-snow <function>`. The functions are:
+  - `carol` and `stopCarol`
+  - `elves <chat|gym|snowman|angel|sweep|ladder>`
+  - `visit <santa|fox|owl|penguin|seal|explorer>`
+  - `stats`, which reports per-window counts.
+
+## CPU
+
+Expect roughly 20–80% of one CPU core while it snows. It depends on how many windows, trees and animals you have; with a few windows and the default extras, it measured about 40%. Turn down the tree count, animals or flake size on a slow machine. The overlay runs in its own process with a 900 MB memory limit, so it can't stall the bar.
+
+## Layout
+
+| Path | What |
+|------|------|
+| `manifest.json` | Plugin manifest: kinds, settings schema, defaults |
+| `Service.qml` | Thin in-shell service: on/off state, starts and stops the overlay |
+| `Panel.qml` | Bar button, settings panel, config IPC |
+| `overlay/` | Standalone Quickshell config that draws everything: `shell.qml`, `SnowPane.qml`, one QML file per character, and the pure-JS models (`Drift`, `Fauna`, `Village`, `Wildlife`, `Lights`, `Trees`). Drifts are drawn on a worker thread (`DriftDraw.mjs`, `drawWorker.mjs`). Also `ledges.py`, sounds and carols. |
+| `i18n/en.json` | Panel strings |
+| `tools/el.py` | Development only: the ElevenLabs helper used to make the sounds and carols. It reads the key from `ELEVENLABS_API_KEY` (or `ELEVENLABS_OP_REF` with the 1Password CLI). |
+| `tests/` | Node tests for the JS models, a Python test for the ledge helper |
+
+## Development
+
+```sh
+for t in tests/*.test.js; do node "$t"; done
+python3 -B tests/test_ledges.py
+omarchy plugin validate .
+```
+
+- After editing `overlay/`, turn the snow off and on again.
+- After editing `Panel.qml` or `Service.qml`, run `omarchy restart shell`.
+
+## Licence and credits
+
+- **Code:** MIT. See `LICENSE`.
+- **Audio:** the carols (`overlay/carols/`) and sound effects (`overlay/sounds/`, `overlay/*.wav`) were generated with [ElevenLabs](https://elevenlabs.io). They are original compositions, distributed with the plugin under the same licence.

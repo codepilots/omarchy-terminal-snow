@@ -1,0 +1,233 @@
+.pragma library
+// Copyright (c) 2026 Autumn Thomson
+// SPDX-License-Identifier: MIT
+//
+// Pure helpers for Terminal Snow, kept free of QML types so they can be
+// exercised under node (see tests/model.test.js).
+
+var LEVELS = ["flurry", "steady", "blizzard"]
+
+// Per 100 logical px of window width: flakes per second, fall speed (px/s),
+// extra wind on top of the user's setting (0-100 scale), and flake size in px.
+var PRESETS = {
+  flurry:   { rate: 1.1, speed: 45,  wind: 0,  size: 7 },
+  steady:   { rate: 2.8, speed: 70,  wind: 5,  size: 6 },
+  blizzard: { rate: 7.5, speed: 150, wind: 20, size: 5 }
+}
+
+var SETTLE_MODES = ["off", "text", "colour"]
+var WIND_DIRECTIONS = ["right", "left", "variable"]
+
+var DEFAULT_CLASSES = "foot, Alacritty, kitty, com.mitchellh.ghostty, org.omarchy.*"
+
+function normalizeLevel(level) {
+  return LEVELS.indexOf(level) >= 0 ? level : "flurry"
+}
+
+function nextLevel(level) {
+  var i = LEVELS.indexOf(normalizeLevel(level))
+  return LEVELS[(i + 1) % LEVELS.length]
+}
+
+function preset(level) {
+  return PRESETS[normalizeLevel(level)]
+}
+
+// "foot, org.omarchy.*" -> [/^foot$/, /^org\.omarchy\..*$/]. Only * is a
+// wildcard; every other character is matched literally. Capped so a pasted
+// essay in settings cannot build hundreds of regexes.
+function compilePatterns(spec) {
+  var text = typeof spec === "string" ? spec : DEFAULT_CLASSES
+  var parts = text.split(",")
+  var out = []
+  for (var i = 0; i < parts.length && out.length < 32; i++) {
+    var p = parts[i].trim().slice(0, 128)
+    if (p === "") continue
+    var escaped = p.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*")
+    out.push(new RegExp("^" + escaped + "$"))
+  }
+  return out
+}
+
+function matches(patterns, cls) {
+  if (typeof cls !== "string" || cls === "") return false
+  for (var i = 0; i < patterns.length; i++) if (patterns[i].test(cls)) return true
+  return false
+}
+
+function num(v) {
+  var n = Number(v)
+  return isFinite(n) ? n : NaN
+}
+
+// Snow panes for one monitor, in that monitor's local logical coordinates.
+// `clients` are Hyprland IPC window objects (lastIpcObject), `monitorIpc`
+// the monitor's IPC object.
+function panesFor(clients, monitorIpc, patterns) {
+  if (!monitorIpc) return []
+  var mx = num(monitorIpc.x) || 0
+  var my = num(monitorIpc.y) || 0
+  var ws = monitorIpc.activeWorkspace ? num(monitorIpc.activeWorkspace.id) : NaN
+  var special = monitorIpc.specialWorkspace ? num(monitorIpc.specialWorkspace.id) : 0
+  var out = []
+  for (var i = 0; i < clients.length && out.length < 64; i++) {
+    var c = clients[i]
+    if (!c || typeof c !== "object") continue
+    if (c.mapped === false || c.hidden === true) continue
+    var w = c.workspace ? num(c.workspace.id) : NaN
+    if (!(w === ws || (special && w === special))) continue
+    if (!matches(patterns, c["class"])) continue
+    if (!c.at || !c.size) continue
+    var x = num(c.at[0]), y = num(c.at[1]), width = num(c.size[0]), height = num(c.size[1])
+    if (!(width > 0 && height > 0) || isNaN(x) || isNaN(y)) continue
+    var sid = String(c.stableId || "")
+    out.push({
+      address: String(c.address || ("w" + i)).slice(0, 64),
+      stableId: /^[0-9a-fA-F]{1,16}$/.test(sid) ? sid : "",
+      x: Math.round(x - mx),
+      y: Math.round(y - my),
+      w: Math.round(width),
+      h: Math.round(height)
+    })
+  }
+  return out
+}
+
+
+function clampInt(v, lo, hi, fallback) {
+  var n = Number(v)
+  if (!isFinite(n)) return fallback
+  return Math.max(lo, Math.min(hi, Math.round(n)))
+}
+
+function oneOf(v, list, fallback) {
+  return list.indexOf(v) >= 0 ? v : fallback
+}
+
+// Emission angle in degrees for QtQuick.Particles (0 = right, 90 = down).
+// strength 0-100 tilts up to 60 degrees off vertical; sign +1 blows right.
+function windAngle(strength, sign) {
+  var s = Math.max(0, Math.min(100, Number(strength) || 0))
+  var dir = Math.max(-1, Math.min(1, Number(sign) || 0))
+  return 90 - dir * s * 0.6
+}
+
+// "#rgb" / "#rrggbb" -> [r, g, b]; anything else -> null.
+function parseHex(text) {
+  if (typeof text !== "string") return null
+  var m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(text.trim())
+  if (!m) return null
+  var h = m[1]
+  if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2]
+  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]
+}
+
+
+// Validate the bar widget's settings (from shell.json) into what the overlay
+// reads. `themeRgb` maps "foreground" / "accent" / "muted" to [r, g, b].
+function buildConfig(s, themeRgb) {
+  s = s && typeof s === "object" ? s : {}
+  var colourText = typeof s.settleColour === "string" ? s.settleColour.trim().slice(0, 32) : "foreground"
+  var rgb = parseHex(colourText)
+  if (!rgb) {
+    var t = themeRgb && themeRgb[colourText] ? themeRgb[colourText] : (themeRgb && themeRgb.foreground)
+    rgb = Array.isArray(t) && t.length === 3 ? t.map(function(v) { return clampInt(v, 0, 255, 255) }) : [255, 255, 255]
+  }
+  return {
+    classSpec: typeof s.terminalClasses === "string" ? s.terminalClasses.slice(0, 1024) : DEFAULT_CLASSES,
+    flakeScale: clampInt(s.flakeScale, 50, 200, 100) / 100,
+    settle: oneOf(s.settle, SETTLE_MODES, "off"),
+    settleRgb: rgb,
+    settleTolerance: clampInt(s.settleTolerance, 1, 100, 25),
+    settleSeconds: clampInt(s.settleSeconds, 3, 300, 20),
+    settleOnBottom: s.settleOnBottom !== false,
+    driftHeight: clampInt(s.driftHeight, 2, 60, 10),
+    trees: s.trees === true,
+    treeStyle: oneOf(s.treeStyle, ["christmas", "forest"], "christmas"),
+    treeCount: clampInt(s.treeCount, 1, 100, 4),
+    treeSize: oneOf(s.treeSize, ["small", "medium", "large"], "medium"),
+    treeLights: s.treeLights !== false,
+    reindeer: s.reindeer === true,
+    reindeerCount: clampInt(s.reindeerCount, 1, 30, 3),
+    reindeerScale: oneOf(s.reindeerSize, ["small", "medium", "large"], "medium") === "small" ? 0.75
+      : oneOf(s.reindeerSize, ["small", "medium", "large"], "medium") === "large" ? 1.3 : 1,
+    reindeerSize: oneOf(s.reindeerSize, ["small", "medium", "large"], "medium"),
+    rudolph: s.rudolph !== false,
+    mossCount: clampInt(s.mossCount, 1, 12, 4),
+    village: s.village === true,
+    villageHouses: clampInt(s.villageHouses, 2, 10, 5),
+    elves: clampInt(s.elves, 0, 15, 5),
+    villageSmoke: s.villageSmoke !== false,
+    carols: s.carols !== false,
+    carolMinutes: clampInt(s.carolMinutes, 2, 60, 10),
+    carolVolume: clampInt(s.carolVolume, 0, 100, 50),
+    steadySeconds: clampInt(s.steadySeconds, 0, 60, 0),
+    reindeerJump: clampInt(s.reindeerJump, 1, 10, 1),
+    reindeerSounds: s.reindeerSounds !== false,
+    ice: s.ice !== false,
+    iceMinutes: clampInt(s.iceMinutes, 1, 60, 5),
+    icicles: s.icicles !== false,
+    iciclesTop: s.iciclesTop === true,
+    fairyLights: s.fairyLights !== false,
+    lightsDistance: clampInt(s.lightsDistance, 40, 400, 160),
+    explorers: clampInt(s.explorers, 0, 4, 2),
+    elfChat: s.elfChat !== false,
+    elfFriends: typeof s.elfFriends === "string" ? s.elfFriends.slice(0, 600) : "",
+    elfGym: s.elfGym !== false,
+    snowmen: s.snowmen !== false,
+    snowAngels: s.snowAngels !== false,
+    sweeping: s.sweeping !== false,
+    feedReindeer: s.feedReindeer !== false,
+    ladders: s.ladders !== false,
+    skating: s.skating !== false,
+    santa: s.santa !== false,
+    santaMinutes: clampInt(s.santaMinutes, 3, 60, 15),
+    foxes: s.foxes !== false,
+    foxCount: clampInt(s.foxCount, 1, 8, 2),
+    owls: s.owls !== false,
+    owlCount: clampInt(s.owlCount, 1, 6, 2),
+    penguins: s.penguins === true,
+    penguinCount: clampInt(s.penguinCount, 1, 12, 4),
+    penguinHats: s.penguinHats !== false,
+    seals: s.seals === true,
+    animalVolume: clampInt(s.animalVolume, 0, 100, 50),
+    thud: s.thud !== false,
+    avalanches: s.avalanches !== false,
+    thudVolume: clampInt(s.thudVolume, 0, 100, 50),
+    blower: s.blower === true,
+    blowerRadius: clampInt(s.blowerRadius, 10, 120, 40),
+    blowerStrength: clampInt(s.blowerStrength, 10, 100, 60),
+    windDirection: oneOf(s.windDirection, WIND_DIRECTIONS, "right"),
+    windStrength: clampInt(s.windStrength, 0, 100, 15),
+    gusts: clampInt(s.gusts, 0, 100, 30)
+  }
+}
+
+// Ledge JSON from ledges.py -> { w, h, bases, nbL, nbR } (validated) or null.
+function decodeLedges(text) {
+  if (typeof text !== "string" || text.length === 0 || text.length > 900000) return null
+  var d
+  try { d = JSON.parse(text) } catch (e) { return null }
+  if (!d || typeof d !== "object") return null
+  var w = Number(d.w), h = Number(d.h)
+  if (!(w > 0 && h > 0 && w <= 2000 && h <= 2000)) return null
+  var b = d.bases, l = d.nbL, r = d.nbR, n = w * h
+  if (!Array.isArray(b) || !Array.isArray(l) || !Array.isArray(r)) return null
+  if (b.length === 0 || b.length > 40000 || l.length !== b.length || r.length !== b.length) return null
+  for (var i = 0; i < b.length; i++) {
+    var v = b[i], x = l[i], y = r[i]
+    if (v !== (v | 0) || v < 0 || v >= n) return null
+    if (x !== (x | 0) || x < -1 || x >= n || y !== (y | 0) || y < -1 || y >= n) return null
+  }
+  var line = Number(d.line), under = null
+  if (Array.isArray(d.under) && d.under.length === b.length) {
+    under = d.under.map(function(v) { v = v | 0; return v < 0 ? 0 : v > 12 ? 12 : v })
+  }
+  return { w: w, h: h, bases: b, nbL: l, nbR: r, line: line >= 2 && line <= 20 ? line : 0, under: under }
+}
+
+// Hyprland "cursorpos" reply ("1317, 608") -> [x, y] or null.
+function parseCursor(text) {
+  var m = /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/.exec(String(text).slice(0, 64))
+  return m ? [Number(m[1]), Number(m[2])] : null
+}

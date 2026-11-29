@@ -1,0 +1,68 @@
+# Backlog
+
+The ideas list Terminal Snow was built from, grouped by theme. Wording is kept close to the original; notes in *italics* are implementation remarks. Tick an item and add the version when it ships.
+
+## Elves
+
+- [x] **E1 Elf conversations.** *(0.19.0: elvish chats with speech bubbles about a friend from `elfFriends` (empty = the reindeer), naughty/nice verdict, the nice verdict sends one elf home for a present.)* When two elves meet, they chat in speech bubbles in a new elvish language about one of the user's friends, decide whether they're naughty or nice, and pick a present.
+  *The friends' names should be a setting kept in `shell.json`, not committed to this repo.*
+- [x] **E2 Gymnastics.** *(0.19.0: pyramid on two elves' shoulders, a flip off, bows and cartwheels.)* When three elves meet, they put on an impromptu gymnastics display.
+- [x] **E3 Carol singing.** *(0.18.0: three ~30 s ElevenLabs carols in `overlay/carols/`, village tree in a plaza by the workshop, settings on the Village tab; `quickshell ipc --path overlay call terminal-snow carol` sings one now.)* Every so often the elves gather round a tree in the village and sing one of three songs composed with ElevenLabs.
+  *Needs a village tree (trees are currently kept off the village site) and audio assets.*
+- [x] **E4 Snowmen.** *(0.19.0: built from the village ground's snow (conserved), up to two, melt after 8 min.)* Elves occasionally build a snowman when they find a snowdrift.
+  *Should use up drift snow, so material is conserved.*
+- [x] **E5 Snow angels.** *(0.19.0: lie down, flap, leave an imprint that fades over 2 min.)* Elves can make snow angels.
+- [x] **E6 Sweeping.** *(0.19.0: the doorstep snow is brushed 4 cells to each side, none lost.)* Elves occasionally brush snow away from in front of their house.
+  *Builds on the trodden-ground cap; the swept snow should go somewhere.*
+- [x] **E7 Feeding reindeer.** *(0.19.0: elf holds out a carrot; the reindeer stops, faces it and gets less hungry.)* Elves feed any reindeer they meet.
+- [x] **E8 Ladders.** *(0.19.0: to a ledge above the village, or a cabin's eaves (brushing that side of the roof clear, the snow falls as clumps).)* Elves occasionally get out a ladder and climb up to a ledge.
+- [x] **E9 Ice skating.** *(0.19.0: kneel to put skates on at the edge, glide across faster, take them off at the far side.)* Elves put on skates to cross an ice pool and take them off at the other end. *Depends on I1.*
+
+- [x] **E10 Explorers.** *(0.19.1: `explorers` (0-4, default 2) elves leave the village one at a time, keep heading one way, leap off ledge ends to other ledges, stop to look about and wave at animals and Santa; after 1-2.5 min they work their way back (hopping toward the village row) and go in through a door, or pop home if lost for 2 min.)* Let a couple of elves explore the screen beyond the village.
+
+## Reindeer
+
+- [x] **R1 Reindeer sounds.** *(0.19.0: ElevenLabs grunts (3 takes), now and then and when fed; `reindeerSounds`.)*
+- [x] **R2 Jump height setting.** *(0.19.0: `reindeerJump` in text lines (1-10); line height is estimated from the window's ledges.)* A setting for how many lines the reindeer can jump up.
+- [x] **R3 Calves slipping.** *(0.19.0: calves on ice sometimes slip, slide splay-legged and wobble.)* Calves now and then lose their footing on an ice pool. *Depends on I1.*
+
+## Santa
+
+- [x] **S1 Santa visits.** *(0.19.0: every `santaMinutes` (+-1/3) Santa twinkles in (village first), says Ho ho ho (TTS) to elves/animals he meets, twinkles out after ~50 s.)* Santa appears occasionally and, holding his belly, says "ho ho ho" to any animals or elves he meets.
+
+## New animals
+
+- [x] **A1 Arctic foxes.** *(0.19.0: trot, listen, pounce nose-first into deep snow (throws it up), shake off; yips.)*
+- [x] **A2 Snowy owls.** *(0.19.0: perch on tree tops, cabin roofs and chimneys, fly curved paths between them, hoot.)* They fly around, perch on trees, and have owl calls.
+- [x] **A3 Seals (option).** *(0.19.0 (option `seals`): one breathing hole per ice pool; seals rise, look about, bark, sometimes haul out to rest.)* Seals come up out of holes in the ice.
+- [x] **A4 Penguins (option).** *(0.19.0 (option `penguins`): waddle; belly-slide on long runs, often off the end of the ledge.)* Penguins occasionally slide on their bellies at speed, often off the edge of a ledge.
+- [x] **A5 Penguin hats (option).** *(0.19.0: five knitted designs (stripes, snowflake, ear flaps), `penguinHats`.)* Cute knitted hats in different designs.
+- [x] **A6 Penguin dives.** *(0.19.0: a penguin near a seal hole dives in and pops out of a hole a few seconds later.)* Penguins can dive into a seal's breathing hole. *Depends on A3 and A4.*
+
+## Ice and snow
+
+- [x] **I1 Ice pools.** *(0.19.0: snow lying `iceMinutes` turns to ice (runs of 4-24 cells, up to 4 pools, thaw after twice that); nothing settles or slumps onto it.)* Snow that has sat on a ledge for x minutes may turn into an ice pool, where no snow settles.
+- [x] **I2 Icicles.** *(0.19.0: hang from the underside of text and lines (ledges.py measures the ink below each ledge) in patchy clusters, never into the next line, as snow melts, sublimate when bare, the blower knocks them off; `iciclesTop` for the window top.)* As snow melts, icicles grow under ledges and, as an option, along the top of the window.
+
+## Scenery
+
+- [x] **D1 Fairy lights.** *(0.19.0: catenary strings with twinkling bulbs between trees/cabins within `lightsDistance`, only between things at about the same height.)* Strings of lights between trees and elf houses that are within a set distance of each other.
+
+## Sound
+
+- [x] **N1 Better sound effects.** *(0.19.0: new ElevenLabs thuds and avalanche rumble; plus fox, owl, seal, penguin, sparkle and Santa sounds (`animalVolume`).)* Use ElevenLabs to make more realistic sound effects.
+  *Sounds were made with `tools/el.py` (ElevenLabs); the API key comes from the environment and is never committed.*
+
+## Settling
+
+- [x] **L1 Static-text ledges.** *(0.19.0: `steadySeconds` (0-60): text must stay put that long before it holds snow.)* A setting so text only counts as a ledge once it has stayed put for n seconds.
+
+## Suggested order (done)
+
+These are dependencies and cheap wins first, not priorities:
+
+1. R2 and L1 (small settings)
+2. I1 (unlocks E9, R3 and A6)
+3. E4 to E7, D1, A1 and A2
+4. The rest
+

@@ -1,0 +1,52 @@
+{
+ "chunks": [
+  {
+   "text": "[Verse 1]\nFairy lights on the evergreen\nSoftest snow we've ever seen\nCocoa steam and woolly hats\nNowhere else we'd rather be",
+   "duration_ms": 12000,
+   "positive_styles": [
+    "84 BPM",
+    "soft piano arpeggios",
+    "gentle acoustic guitar",
+    "light sleigh bells",
+    "warm low strings",
+    "cozy festive pop ballad",
+    "intimate lead vocal",
+    "dry close-mic vocal",
+    "snowy village setting",
+    "intro verse with restrained dynamics"
+   ],
+   "negative_styles": [
+    "minor key",
+    "harsh",
+    "sad"
+   ],
+   "context_adherence": "high",
+   "conditioning_ref": null,
+   "condition_strength": null
+  },
+  {
+   "text": "[Chorus]\nStay warm tonight, stay close to me\nUnder the lights of the Christmas tree\nIn our tiny town of snow\nWe'll never let each other go",
+   "duration_ms": 18000,
+   "positive_styles": [
+    "84 BPM",
+    "big warm chorus",
+    "full piano chords",
+    "strummed acoustic guitar",
+    "gentle sleigh bells",
+    "lush light strings",
+    "soft children's choir of elves in unison then harmony",
+    "bright layered backing vocals",
+    "wide stereo lift",
+    "uplifting festive peak"
+   ],
+   "negative_styles": [
+    "minor key",
+    "harsh",
+    "sad"
+   ],
+   "context_adherence": "high",
+   "conditioning_ref": null,
+   "condition_strength": null
+  }
+ ]
+}

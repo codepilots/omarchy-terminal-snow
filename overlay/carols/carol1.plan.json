@@ -1,0 +1,54 @@
+{
+ "chunks": [
+  {
+   "text": "[Verse 1]\nSnow falls soft on the cabin roofs\nLanterns shine down every lane\nSmoke curls up from the chimney tops\nAnd the whole town smiles again",
+   "duration_ms": 15000,
+   "positive_styles": [
+    "140 BPM",
+    "bright sleigh bells",
+    "castanets",
+    "warm upright piano",
+    "soft glockenspiel accents",
+    "light handclap backbeat",
+    "wall-of-sound reverb",
+    "cozy holiday pop intro",
+    "small cheerful choir of high voices",
+    "rounded bass guitar under the chorus",
+    "glowing festive atmosphere"
+   ],
+   "negative_styles": [
+    "sad",
+    "slow",
+    "minor key"
+   ],
+   "context_adherence": "high",
+   "conditioning_ref": null,
+   "condition_strength": null
+  },
+  {
+   "text": "[Chorus]\nRing the bells, it's a merry night\nIn our village made of wood\nEvery window glowing bright\nOh, this Christmas feels so good",
+   "duration_ms": 15000,
+   "positive_styles": [
+    "140 BPM",
+    "driving sleigh bell groove",
+    "castanets on the offbeat",
+    "punchy snare with room reverb",
+    "sparkling glockenspiel melody",
+    "full warm piano chords",
+    "singalong hook",
+    "layered small choir of elves",
+    "bright high vocal lead",
+    "bouncy bass line",
+    "festive wall-of-sound peak"
+   ],
+   "negative_styles": [
+    "sad",
+    "slow",
+    "minor key"
+   ],
+   "context_adherence": "high",
+   "conditioning_ref": null,
+   "condition_strength": null
+  }
+ ]
+}

@@ -1,0 +1,615 @@
+// Copyright (c) 2026 Autumn Thomson
+// SPDX-License-Identifier: MIT
+//
+// Terminal Snow bar button and settings panel. Left click opens the panel,
+// right click toggles snow. Settings are saved to this widget's shell.json
+// entry (bar.shell.updateEntryInline), which flows back in as `settings`
+// and on to the service and the overlay. The snow itself runs in its own
+// process (overlay/), started by Service.qml.
+
+import QtQuick
+import QtQuick.Controls
+import Quickshell
+import qs.Commons
+import qs.Commons as Commons
+import qs.Ui
+import "overlay/Model.js" as Model
+
+Panel {
+  id: root
+  moduleName: "io.github.codepilots.terminal-snow"
+  // The service owns the io.github.codepilots.terminal-snow target; the panel has its own:
+  // omarchy-shell io.github.codepilots.terminal-snow-settings toggle
+  ipcTarget: "io.github.codepilots.terminal-snow-settings"
+
+  readonly property var service: bar && bar.shell && typeof bar.shell.serviceFor === "function"
+    ? bar.shell.serviceFor(moduleName) : null
+  readonly property bool snowing: !!service && service.snowing
+  readonly property string level: service ? service.level : "flurry"
+
+  // The effective settings, validated the same way the overlay reads them.
+  readonly property var cfg: Model.buildConfig(root.settings, root.service ? root.service.themeRgb : null)
+  readonly property string settleColourText: typeof root.setting("settleColour", "foreground") === "string"
+    ? root.setting("settleColour", "foreground") : "foreground"
+
+  function push() { if (service) service.configure(root.settings) }
+  onServiceChanged: push()
+  onSettingsChanged: push()
+
+  // Write one setting into this widget's shell.json entry. Slider drags are
+  // coalesced so the file isn't rewritten on every pixel.
+  property string page: "snow"
+  property var pending: ({})
+  function save(key, value) {
+    var p = root.pending
+    p[key] = value
+    root.pending = p
+    saveTimer.restart()
+  }
+  Timer {
+    id: saveTimer
+    interval: 250
+    onTriggered: {
+      var next = {}
+      var cur = root.settings || {}
+      for (var k in cur) if (k !== "id") next[k] = cur[k]
+      for (var j in root.pending) next[j] = root.pending[j]
+      root.pending = ({})
+      if (root.bar && root.bar.shell && typeof root.bar.shell.updateEntryInline === "function")
+        root.bar.shell.updateEntryInline(root.moduleName, next)
+    }
+  }
+
+  // Scriptable settings, through the same save path as the panel:
+  //   omarchy-shell io.github.codepilots.terminal-snow-config set windStrength 40
+  //   omarchy-shell io.github.codepilots.terminal-snow-config get
+  property var pageH: ({})
+  readonly property var settingKeys: ["terminalClasses", "flakeScale", "settle", "settleColour", "settleTolerance",
+    "settleSeconds", "settleOnBottom", "driftHeight", "windDirection", "windStrength", "gusts",
+    "blower", "blowerRadius", "blowerStrength", "thud", "thudVolume", "avalanches", "trees", "treeStyle", "treeCount", "treeSize", "treeLights",
+    "reindeer", "reindeerCount", "reindeerSize", "rudolph", "mossCount",
+    "village", "villageHouses", "elves", "villageSmoke", "carols", "carolMinutes", "carolVolume",
+    "steadySeconds", "reindeerJump", "reindeerSounds", "ice", "iceMinutes", "icicles", "iciclesTop", "fairyLights", "lightsDistance", "explorers", "elfChat", "elfFriends", "elfGym", "snowmen", "snowAngels", "sweeping", "feedReindeer", "ladders", "skating", "santa", "santaMinutes", "foxes", "foxCount", "owls", "owlCount", "penguins", "penguinCount", "penguinHats", "seals", "animalVolume"]
+  ShellIpc {
+    target: "io.github.codepilots.terminal-snow-config"
+    function set(key: string, value: string): string {
+      if (root.settingKeys.indexOf(key) < 0) return "unknown setting: " + key
+      var v = value === "true" ? true : value === "false" ? false
+        : /^-?[0-9]+(\.[0-9]+)?$/.test(value) ? Number(value) : String(value).slice(0, 1024)
+      root.save(key, v)
+      return "ok"
+    }
+    function get(): string { return JSON.stringify(root.cfg) }
+    // Layout check: each page's natural height vs the room the panel has.
+    function heights(): string {
+      return JSON.stringify({ room: panel.availableCardHeight, cap: Style.space(900), width: panel.contentWidth,
+        inset: panel.verticalContentInset, total: panel.loadedContentHeight, pages: root.pageH })
+    }
+    function page(name: string): string {
+      if (["snow", "drifts", "extras", "village", "animals", "windows"].indexOf(name) < 0) return "pages: snow drifts extras village animals windows"
+      root.page = name
+      root.open()
+      return "ok"
+    }
+  }
+
+  Commons.Translations {
+    id: strings
+    directory: Qt.resolvedUrl("i18n")
+  }
+
+  implicitWidth: button.implicitWidth
+  implicitHeight: button.implicitHeight
+
+  BarIconButton {
+    id: button
+    anchors.fill: parent
+    bar: root.bar
+    text: "\uf2dc" // Font Awesome snowflake
+    opacity: root.snowing ? 1 : 0.45
+    slotSize: Style.bar.iconSlot
+    tooltipText: root.opened ? "" : (root.snowing
+      ? strings.t("bar.on").arg(strings.t("level." + root.level))
+      : strings.t("bar.off"))
+    onPressed: function(mouseButton) {
+      if (mouseButton === Qt.RightButton) { if (root.service) root.service.toggle() }
+      else root.toggle()
+    }
+  }
+
+  // ---- small building blocks ----------------------------------------------
+
+  component Label: Text {
+    textFormat: Text.PlainText
+    color: root.bar ? root.bar.foreground : Commons.Color.foreground
+    font.family: root.bar ? root.bar.fontFamily : Style.font.family
+    font.pixelSize: Style.font.body
+    elide: Text.ElideRight
+  }
+
+  component Hint: Label {
+    color: Qt.darker(root.bar ? root.bar.foreground : Commons.Color.foreground, 1.4)
+    font.pixelSize: Style.font.caption
+    wrapMode: Text.WordWrap
+    elide: Text.ElideNone
+  }
+
+  component Header: PanelSectionHeader {
+    foreground: root.bar ? root.bar.foreground : Commons.Color.foreground
+    fontFamily: root.bar ? root.bar.fontFamily : Style.font.family
+  }
+
+  // Label + current value on one line, slider underneath.
+  component SliderRow: Column {
+    id: sr
+    property string label: ""
+    property string key: ""
+    property real value: 0
+    property real minimum: 0
+    property real maximum: 100
+    property real step: 1
+    property string unit: ""
+    width: parent ? parent.width : 0
+    spacing: Style.space(2)
+    Item {
+      width: parent.width
+      implicitHeight: srLabel.implicitHeight
+      Label { id: srLabel; text: sr.label; anchors.left: parent.left; anchors.right: srValue.left; anchors.rightMargin: Style.space(8) }
+      Label {
+        id: srValue
+        anchors.right: parent.right
+        anchors.rightMargin: Style.space(6)
+        font.pixelSize: Style.font.caption
+        font.bold: true
+        color: Qt.darker(root.bar ? root.bar.foreground : Commons.Color.foreground, 1.4)
+        text: Commons.I18n.formatNumber(Math.round(srSlider.dragging ? srSlider.liveValue : sr.value)) + sr.unit
+      }
+    }
+    PanelSlider {
+      id: srSlider
+      bar: root.bar
+      width: parent.width
+      minimum: sr.minimum
+      maximum: sr.maximum
+      step: sr.step
+      integer: true
+      value: sr.value
+      onMoved: function(v) { root.save(sr.key, Math.round(v)) }
+      // The mouse wheel scrolls the panel, never the slider: scrolling down
+      // a long page with the pointer over sliders used to step each one it
+      // passed down to its minimum. Clicks and drags still reach the slider.
+      MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.NoButton
+        onWheel: function(wheel) { wheel.accepted = false }
+      }
+    }
+  }
+
+  component ChoiceRow: Column {
+    id: cr
+    property string label: ""
+    property string key: ""
+    property string value: ""
+    property var options: []
+    signal picked(string value)
+    width: parent ? parent.width : 0
+    spacing: Style.space(4)
+    Label { text: cr.label; width: parent.width; visible: cr.label !== "" }
+    ButtonGroup {
+      options: cr.options
+      value: cr.value
+      foreground: root.bar ? root.bar.foreground : Commons.Color.foreground
+      focusable: false
+      onChanged: function(v) { if (cr.key !== "") root.save(cr.key, v); cr.picked(v) }
+    }
+  }
+
+  // Label on the left, switch on the right; writes `key` when flipped.
+  component SwitchRow: Item {
+    id: sw
+    property string label: ""
+    property string key: ""
+    property bool checked: false
+    width: parent ? parent.width : 0
+    implicitHeight: Math.max(swLabel.implicitHeight, swToggle.implicitHeight)
+    Label { id: swLabel; text: sw.label; anchors.left: parent.left; anchors.right: swToggle.left; anchors.rightMargin: Style.space(8); anchors.verticalCenter: parent.verticalCenter }
+    ToggleSwitch {
+      id: swToggle
+      checked: sw.checked
+      interactive: sw.enabled
+      foreground: root.bar ? root.bar.foreground : Commons.Color.foreground
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      onToggled: root.save(sw.key, !sw.checked)
+    }
+  }
+
+  // Two switches to a row, for lists of on/off options.
+  component SwitchGrid: Grid {
+    width: parent ? parent.width : 0
+    columns: 2
+    columnSpacing: Style.space(18)
+    rowSpacing: Style.space(10)
+  }
+  component HalfSwitch: SwitchRow { width: parent ? (parent.width - Style.space(18)) / 2 : 0 }
+
+  // ---- the panel -----------------------------------------------------------
+
+  KeyboardPanel {
+    id: panel
+    anchorItem: button
+    owner: root
+    bar: root.bar
+    open: root.opened
+    focusTarget: panel.loadedContent
+    contentWidth: panel.fittedContentWidth(Style.space(480))
+    contentHeight: panel.fittedContentHeight(panel.loadedContentHeight, Style.space(900))
+
+    content: PanelKeyCatcher {
+      implicitHeight: column.implicitHeight
+      anchors.fill: parent
+      onCloseRequested: root.close()
+      onTabRequested: function(direction) { root.switchPanel(direction) }
+
+      ScrollView {
+        id: scrollArea
+        anchors.fill: parent
+        clip: true
+        ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+        ScrollBar.vertical.policy: column.implicitHeight > height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
+
+        Column {
+          id: column
+          width: scrollArea.availableWidth
+          spacing: Style.space(14)
+
+          // Hero: icon, title, status, on/off.
+          Item {
+            width: parent.width
+            implicitHeight: Math.max(heroIcon.implicitHeight, heroText.implicitHeight, onSwitch.implicitHeight)
+            Label {
+              id: heroIcon
+              text: "\uf2dc"
+              font.pixelSize: Style.font.display
+              opacity: root.snowing ? 1 : 0.5
+              anchors.left: parent.left
+              anchors.verticalCenter: parent.verticalCenter
+            }
+            Column {
+              id: heroText
+              anchors.left: heroIcon.right
+              anchors.leftMargin: Style.space(14)
+              anchors.right: onSwitch.left
+              anchors.rightMargin: Style.space(12)
+              anchors.verticalCenter: parent.verticalCenter
+              spacing: Style.space(2)
+              Label { text: strings.t("panel.title"); font.bold: true; width: parent.width }
+              Hint {
+                width: parent.width
+                text: root.snowing ? strings.t("panel.statusOn").arg(strings.t("level." + root.level)) : strings.t("panel.statusOff")
+              }
+            }
+            ToggleSwitch {
+              id: onSwitch
+              checked: root.snowing
+              foreground: root.bar ? root.bar.foreground : Commons.Color.foreground
+              anchors.right: parent.right
+              anchors.verticalCenter: parent.verticalCenter
+              onToggled: if (root.service) root.service.toggle()
+            }
+          }
+
+          // Tabs keep each page short.
+          ButtonGroup {
+            id: tabs
+            options: [
+              { value: "snow", label: strings.t("tab.snow") },
+              { value: "drifts", label: strings.t("tab.drifts") },
+              { value: "extras", label: strings.t("tab.extras") },
+              { value: "village", label: strings.t("tab.village") },
+              { value: "animals", label: strings.t("tab.animals") },
+              { value: "windows", label: strings.t("tab.windows") }
+            ]
+            value: root.page
+            foreground: root.bar ? root.bar.foreground : Commons.Color.foreground
+            focusable: false
+            onChanged: function(v) { root.page = v }
+          }
+
+          // ---- Snow: snowfall + wind
+          Column {
+            visible: root.page === "snow"
+            onImplicitHeightChanged: root.pageH["snow"] = implicitHeight
+            Component.onCompleted: root.pageH["snow"] = implicitHeight
+            width: parent.width
+            spacing: Style.space(12)
+            ChoiceRow {
+              label: strings.t("panel.intensity"); value: root.level
+              options: [
+                { value: "flurry", label: strings.t("level.flurry") },
+                { value: "steady", label: strings.t("level.steady") },
+                { value: "blizzard", label: strings.t("level.blizzard") }
+              ]
+              onPicked: function(v) { if (root.service) root.service.setLevel(v) }
+            }
+            SliderRow { label: strings.t("panel.flakeSize"); key: "flakeScale"; unit: "%"; minimum: 50; maximum: 200; step: 10; value: root.cfg.flakeScale * 100 }
+            Header { text: strings.t("panel.wind") }
+            ChoiceRow {
+              label: strings.t("panel.direction"); key: "windDirection"; value: root.cfg.windDirection
+              options: [
+                { value: "left", label: strings.t("wind.left") },
+                { value: "variable", label: strings.t("wind.variable") },
+                { value: "right", label: strings.t("wind.right") }
+              ]
+            }
+            SliderRow { label: strings.t("panel.strength"); key: "windStrength"; minimum: 0; maximum: 100; step: 5; value: root.cfg.windStrength }
+            SliderRow { label: strings.t("panel.gusts"); key: "gusts"; minimum: 0; maximum: 100; step: 5; value: root.cfg.gusts }
+          }
+
+          // ---- Drifts: settling
+          Column {
+            visible: root.page === "drifts"
+            onImplicitHeightChanged: root.pageH["drifts"] = implicitHeight
+            Component.onCompleted: root.pageH["drifts"] = implicitHeight
+            width: parent.width
+            spacing: Style.space(12)
+            ChoiceRow {
+              label: strings.t("panel.settleOn"); key: "settle"; value: root.cfg.settle
+              options: [
+                { value: "off", label: strings.t("settle.off") },
+                { value: "text", label: strings.t("settle.text") },
+                { value: "colour", label: strings.t("settle.colour") }
+              ]
+            }
+            Column {
+              width: parent.width
+              spacing: Style.space(6)
+              visible: root.cfg.settle === "colour"
+              ChoiceRow {
+                key: "settleColour"
+                value: Model.parseHex(root.settleColourText) ? "custom" : root.settleColourText
+                options: [
+                  { value: "foreground", label: strings.t("colour.foreground") },
+                  { value: "accent", label: strings.t("colour.accent") },
+                  { value: "muted", label: strings.t("colour.muted") }
+                ]
+              }
+              Row {
+                spacing: Style.space(8)
+                Rectangle {
+                  width: hexField.height; height: hexField.height
+                  radius: Style.cornerRadius > 0 ? 4 : 0
+                  color: Qt.rgba(root.cfg.settleRgb[0] / 255, root.cfg.settleRgb[1] / 255, root.cfg.settleRgb[2] / 255, 1)
+                  border.color: Qt.darker(root.bar ? root.bar.foreground : Commons.Color.foreground, 1.6)
+                  border.width: 1
+                }
+                TextField {
+                  id: hexField
+                  width: Style.space(140)
+                  placeholderText: strings.t("panel.hexPlaceholder")
+                  text: Model.parseHex(root.settleColourText) ? root.settleColourText : ""
+                  maximumLength: 7
+                  validator: RegularExpressionValidator { regularExpression: /#?[0-9a-fA-F]{0,6}/ }
+                  onEditingFinished: {
+                    var t = text.trim()
+                    if (Model.parseHex(t)) root.save("settleColour", t.charAt(0) === "#" ? t : "#" + t)
+                  }
+                }
+              }
+            }
+            Column {
+              visible: root.cfg.settle !== "off"
+              width: parent.width
+              spacing: Style.space(12)
+              SliderRow {
+                label: root.cfg.settle === "colour" ? strings.t("panel.toleranceColour") : strings.t("panel.toleranceText")
+                key: "settleTolerance"; minimum: 1; maximum: 100; step: 1; value: root.cfg.settleTolerance
+              }
+              SliderRow { label: strings.t("panel.driftHeight"); key: "driftHeight"; unit: " px"; minimum: 2; maximum: 40; step: 1; value: root.cfg.driftHeight }
+              SliderRow { label: strings.t("panel.melt"); key: "settleSeconds"; unit: " s"; minimum: 3; maximum: 300; step: 1; value: root.cfg.settleSeconds }
+              SwitchRow { label: strings.t("panel.ground"); key: "settleOnBottom"; checked: root.cfg.settleOnBottom }
+              SliderRow { label: strings.t("panel.steady"); key: "steadySeconds"; unit: " s"; minimum: 0; maximum: 60; step: 1; value: root.cfg.steadySeconds }
+              Hint { width: parent.width; text: strings.t("panel.steadyHint") }
+              Hint { width: parent.width; text: strings.t("panel.privacy") }
+            }
+
+            Header { visible: root.cfg.settle !== "off"; text: strings.t("panel.ice") }
+            Column {
+              visible: root.cfg.settle !== "off"
+              width: parent.width
+              spacing: Style.space(12)
+              SwitchGrid {
+                HalfSwitch { label: strings.t("panel.iceOn"); key: "ice"; checked: root.cfg.ice }
+                HalfSwitch { label: strings.t("panel.icicles"); key: "icicles"; checked: root.cfg.icicles }
+                HalfSwitch { label: strings.t("panel.avalanches"); key: "avalanches"; checked: root.cfg.avalanches }
+                HalfSwitch { label: strings.t("panel.iciclesTop"); key: "iciclesTop"; checked: root.cfg.iciclesTop }
+              }
+              SliderRow { visible: root.cfg.ice; label: strings.t("panel.iceMinutes"); key: "iceMinutes"; unit: " min"; minimum: 1; maximum: 60; step: 1; value: root.cfg.iceMinutes }
+            }
+          }
+
+          // ---- Extras: trees, fairy lights, blower, sounds
+          Column {
+            visible: root.page === "extras"
+            onImplicitHeightChanged: root.pageH["extras"] = implicitHeight
+            Component.onCompleted: root.pageH["extras"] = implicitHeight
+            width: parent.width
+            spacing: Style.space(12)
+            Header { text: strings.t("panel.trees") }
+            SwitchRow { label: strings.t("panel.treesOn"); key: "trees"; checked: root.cfg.trees; enabled: root.cfg.settle !== "off"; opacity: enabled ? 1 : 0.5 }
+            Hint { visible: root.cfg.settle === "off"; width: parent.width; text: strings.t("panel.needsSettling") }
+            Column {
+              visible: root.cfg.trees && root.cfg.settle !== "off"
+              width: parent.width
+              spacing: Style.space(12)
+              ChoiceRow {
+                label: strings.t("panel.treeStyle"); key: "treeStyle"; value: root.cfg.treeStyle
+                options: [
+                  { value: "christmas", label: strings.t("style.christmas") },
+                  { value: "forest", label: strings.t("style.forest") }
+                ]
+              }
+              SliderRow { label: strings.t("panel.treeCount"); key: "treeCount"; minimum: 1; maximum: 100; step: 1; value: root.cfg.treeCount }
+              ChoiceRow {
+                label: strings.t("panel.treeSize"); key: "treeSize"; value: root.cfg.treeSize
+                options: [
+                  { value: "small", label: strings.t("size.small") },
+                  { value: "medium", label: strings.t("size.medium") },
+                  { value: "large", label: strings.t("size.large") }
+                ]
+              }
+              SwitchRow { visible: root.cfg.treeStyle === "christmas"; label: strings.t("panel.treeLights"); key: "treeLights"; checked: root.cfg.treeLights }
+            }
+
+            Header { text: strings.t("panel.blower") }
+            SwitchRow { label: strings.t("panel.blowerOn"); key: "blower"; checked: root.cfg.blower }
+            Column {
+              visible: root.cfg.blower
+              width: parent.width
+              spacing: Style.space(12)
+              SliderRow { label: strings.t("panel.blowerSize"); key: "blowerRadius"; unit: " px"; minimum: 10; maximum: 120; step: 5; value: root.cfg.blowerRadius }
+              SliderRow { label: strings.t("panel.blowerPower"); key: "blowerStrength"; minimum: 10; maximum: 100; step: 5; value: root.cfg.blowerStrength }
+            }
+
+            Header { text: strings.t("panel.sounds") }
+            SwitchRow { label: strings.t("panel.thud"); key: "thud"; checked: root.cfg.thud }
+            SliderRow { visible: root.cfg.thud; label: strings.t("panel.thudVolume"); key: "thudVolume"; unit: "%"; minimum: 0; maximum: 100; step: 5; value: root.cfg.thudVolume }
+            SliderRow { label: strings.t("panel.animalVolume"); key: "animalVolume"; unit: "%"; minimum: 0; maximum: 100; step: 5; value: root.cfg.animalVolume }
+          }
+
+          // ---- Village: cabins, elves and carols
+          Column {
+            visible: root.page === "village"
+            onImplicitHeightChanged: root.pageH["village"] = implicitHeight
+            Component.onCompleted: root.pageH["village"] = implicitHeight
+            width: parent.width
+            spacing: Style.space(12)
+
+            Header { text: strings.t("panel.village") }
+            SwitchRow { label: strings.t("panel.villageOn"); key: "village"; checked: root.cfg.village; enabled: root.cfg.settle !== "off"; opacity: enabled ? 1 : 0.5 }
+            Column {
+              visible: root.cfg.village && root.cfg.settle !== "off"
+              width: parent.width
+              spacing: Style.space(12)
+              SliderRow { label: strings.t("panel.villageHouses"); key: "villageHouses"; minimum: 2; maximum: 10; step: 1; value: root.cfg.villageHouses }
+              SliderRow { label: strings.t("panel.elves"); key: "elves"; minimum: 0; maximum: 15; step: 1; value: root.cfg.elves }
+              SliderRow { label: strings.t("panel.explorers"); key: "explorers"; minimum: 0; maximum: 4; step: 1; value: root.cfg.explorers }
+              SwitchGrid {
+                HalfSwitch { label: strings.t("panel.villageSmoke"); key: "villageSmoke"; checked: root.cfg.villageSmoke }
+                HalfSwitch { label: strings.t("panel.lightsOn"); key: "fairyLights"; checked: root.cfg.fairyLights }
+              }
+              SliderRow { visible: root.cfg.fairyLights; label: strings.t("panel.lightsDistance"); key: "lightsDistance"; unit: " px"; minimum: 40; maximum: 400; step: 10; value: root.cfg.lightsDistance }
+            }
+
+            Header { visible: root.cfg.village && root.cfg.settle !== "off"; text: strings.t("panel.elfLife") }
+            Column {
+              visible: root.cfg.village && root.cfg.settle !== "off"
+              width: parent.width
+              spacing: Style.space(10)
+              SwitchGrid {
+                HalfSwitch { label: strings.t("panel.elfChat"); key: "elfChat"; checked: root.cfg.elfChat }
+                HalfSwitch { label: strings.t("panel.elfGym"); key: "elfGym"; checked: root.cfg.elfGym }
+                HalfSwitch { label: strings.t("panel.snowmen"); key: "snowmen"; checked: root.cfg.snowmen }
+                HalfSwitch { label: strings.t("panel.snowAngels"); key: "snowAngels"; checked: root.cfg.snowAngels }
+                HalfSwitch { label: strings.t("panel.sweeping"); key: "sweeping"; checked: root.cfg.sweeping }
+                HalfSwitch { label: strings.t("panel.feedReindeer"); key: "feedReindeer"; checked: root.cfg.feedReindeer }
+                HalfSwitch { label: strings.t("panel.ladders"); key: "ladders"; checked: root.cfg.ladders }
+                HalfSwitch { label: strings.t("panel.skating"); key: "skating"; checked: root.cfg.skating }
+              }
+              TextField {
+                visible: root.cfg.elfChat
+                width: parent.width
+                text: root.cfg.elfFriends
+                placeholderText: strings.t("panel.elfFriendsPlaceholder")
+                maximumLength: 600
+                onEditingFinished: root.save("elfFriends", text.trim())
+              }
+            }
+
+            Header { visible: root.cfg.village && root.cfg.settle !== "off"; text: strings.t("panel.carols") }
+            Column {
+              visible: root.cfg.village && root.cfg.settle !== "off"
+              width: parent.width
+              spacing: Style.space(12)
+              SwitchRow { label: strings.t("panel.carolsOn"); key: "carols"; checked: root.cfg.carols }
+              SliderRow { visible: root.cfg.carols; label: strings.t("panel.carolMinutes"); key: "carolMinutes"; unit: " min"; minimum: 2; maximum: 60; step: 1; value: root.cfg.carolMinutes }
+              SliderRow { visible: root.cfg.carols; label: strings.t("panel.carolVolume"); key: "carolVolume"; unit: "%"; minimum: 0; maximum: 100; step: 5; value: root.cfg.carolVolume }
+            }
+          }
+
+          // ---- Animals: reindeer, foxes, owls, penguins, seals, Santa
+          Column {
+            visible: root.page === "animals"
+            onImplicitHeightChanged: root.pageH["animals"] = implicitHeight
+            Component.onCompleted: root.pageH["animals"] = implicitHeight
+            width: parent.width
+            spacing: Style.space(12)
+            Hint { visible: root.cfg.settle === "off"; width: parent.width; text: strings.t("panel.needsSettling") }
+            Header { text: strings.t("panel.reindeer") }
+            SwitchRow { label: strings.t("panel.reindeerOn"); key: "reindeer"; checked: root.cfg.reindeer; enabled: root.cfg.settle !== "off"; opacity: enabled ? 1 : 0.5 }
+            Column {
+              visible: root.cfg.reindeer && root.cfg.settle !== "off"
+              width: parent.width
+              spacing: Style.space(12)
+              SliderRow { label: strings.t("panel.reindeerCount"); key: "reindeerCount"; minimum: 1; maximum: 30; step: 1; value: root.cfg.reindeerCount }
+              ChoiceRow {
+                label: strings.t("panel.reindeerSize"); key: "reindeerSize"; value: root.cfg.reindeerSize
+                options: [
+                  { value: "small", label: strings.t("size.small") },
+                  { value: "medium", label: strings.t("size.medium") },
+                  { value: "large", label: strings.t("size.large") }
+                ]
+              }
+              SliderRow { label: strings.t("panel.mossCount"); key: "mossCount"; minimum: 1; maximum: 12; step: 1; value: root.cfg.mossCount }
+              SliderRow { label: strings.t("panel.reindeerJump"); key: "reindeerJump"; unit: strings.t("unit.lines"); minimum: 1; maximum: 10; step: 1; value: root.cfg.reindeerJump }
+              SwitchGrid {
+                HalfSwitch { label: strings.t("panel.rudolph"); key: "rudolph"; checked: root.cfg.rudolph }
+                HalfSwitch { label: strings.t("panel.reindeerSounds"); key: "reindeerSounds"; checked: root.cfg.reindeerSounds }
+              }
+            }
+
+            Header { text: strings.t("panel.wildlife") }
+            Column {
+              enabled: root.cfg.settle !== "off"; opacity: enabled ? 1 : 0.5
+              width: parent.width
+              spacing: Style.space(10)
+              SwitchGrid {
+                HalfSwitch { label: strings.t("panel.foxes"); key: "foxes"; checked: root.cfg.foxes }
+                HalfSwitch { label: strings.t("panel.owls"); key: "owls"; checked: root.cfg.owls }
+                HalfSwitch { label: strings.t("panel.penguins"); key: "penguins"; checked: root.cfg.penguins }
+                HalfSwitch { label: strings.t("panel.seals"); key: "seals"; checked: root.cfg.seals }
+                HalfSwitch { visible: root.cfg.penguins; label: strings.t("panel.penguinHats"); key: "penguinHats"; checked: root.cfg.penguinHats }
+              }
+              SliderRow { visible: root.cfg.foxes; label: strings.t("panel.foxCount"); key: "foxCount"; minimum: 1; maximum: 8; step: 1; value: root.cfg.foxCount }
+              SliderRow { visible: root.cfg.owls; label: strings.t("panel.owlCount"); key: "owlCount"; minimum: 1; maximum: 6; step: 1; value: root.cfg.owlCount }
+              SliderRow { visible: root.cfg.penguins; label: strings.t("panel.penguinCount"); key: "penguinCount"; minimum: 1; maximum: 12; step: 1; value: root.cfg.penguinCount }
+              Hint { visible: root.cfg.seals && !root.cfg.ice; width: parent.width; text: strings.t("panel.sealsNeedIce") }
+            }
+            Header { text: strings.t("panel.santa") }
+            SwitchRow { enabled: root.cfg.settle !== "off"; label: strings.t("panel.santaOn"); key: "santa"; checked: root.cfg.santa }
+            SliderRow { visible: root.cfg.santa && root.cfg.settle !== "off"; label: strings.t("panel.santaMinutes"); key: "santaMinutes"; unit: " min"; minimum: 3; maximum: 60; step: 1; value: root.cfg.santaMinutes }
+          }
+
+          // ---- Windows
+          Column {
+            visible: root.page === "windows"
+            onImplicitHeightChanged: root.pageH["windows"] = implicitHeight
+            Component.onCompleted: root.pageH["windows"] = implicitHeight
+            width: parent.width
+            spacing: Style.space(6)
+            Label { text: strings.t("panel.classesLabel"); width: parent.width }
+            TextField {
+              width: parent.width
+              text: root.cfg.classSpec
+              placeholderText: Model.DEFAULT_CLASSES
+              maximumLength: 1024
+              onEditingFinished: root.save("terminalClasses", text.trim() === "" ? Model.DEFAULT_CLASSES : text.trim())
+            }
+            Hint { width: parent.width; text: strings.t("panel.classesHint") }
+          }
+        }
+      }
+    }
+  }
+}

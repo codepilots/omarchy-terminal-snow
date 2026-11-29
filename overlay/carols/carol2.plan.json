@@ -1,0 +1,52 @@
+{
+ "chunks": [
+  {
+   "text": "[Verse 1]\nSnow on the roof and the cabin glows\nThe kettle sings by the fire\nReindeer wander past the pines\nAnd the embers climb up higher",
+   "duration_ms": 14000,
+   "positive_styles": [
+    "110 BPM",
+    "mid-tempo swing",
+    "brushed drum kit",
+    "walking upright bass",
+    "warm muted trumpet phrases",
+    "celesta accents",
+    "gentle sleigh bells",
+    "small choir of elves",
+    "crooner delivery",
+    "cozy firelit cabin mood"
+   ],
+   "negative_styles": [
+    "minor key",
+    "harsh",
+    "sad"
+   ],
+   "context_adherence": "high",
+   "conditioning_ref": null,
+   "condition_strength": null
+  },
+  {
+   "text": "[Chorus]\nSnuggle in, it's a cozy night\nBy the fire we're warm and bright\nLittle bells and a sleepy tune\nUnder a silver Christmas moon",
+   "duration_ms": 16000,
+   "positive_styles": [
+    "110 BPM",
+    "lively swing chorus",
+    "brushed drums with light lift",
+    "walking upright bass",
+    "muted trumpet answer lines",
+    "celesta sparkle",
+    "sleigh bells shimmer",
+    "small choir of elves in tight harmony",
+    "sweet high vocal blend",
+    "warm big-band holiday sparkle"
+   ],
+   "negative_styles": [
+    "minor key",
+    "harsh",
+    "sad"
+   ],
+   "context_adherence": "high",
+   "conditioning_ref": null,
+   "condition_strength": null
+  }
+ ]
+}

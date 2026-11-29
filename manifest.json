@@ -1,0 +1,618 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.codepilots.terminal-snow",
+  "name": "Terminal Snow",
+  "version": "0.20.0",
+  "author": "Autumn Thomson",
+  "license": "MIT",
+  "description": "Snow that falls on your terminals and settles on the text: drifts, ice and icicles, plus optional trees, fairy lights, reindeer, an elf village, arctic foxes, owls, penguins, seals and visits from Santa. A click-through overlay.",
+  "categories": [
+    "Fun"
+  ],
+  "homepage": "",
+  "repository": "",
+  "keywords": [
+    "snow",
+    "winter",
+    "terminal",
+    "tui",
+    "seasonal"
+  ],
+  "kinds": [
+    "service",
+    "bar-widget"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "service": "Service.qml",
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "Terminal Snow",
+    "description": "Click for the settings panel (intensity, wind, settling and drifts); right click toggles snow.",
+    "category": "Fun",
+    "allowMultiple": false,
+    "defaultSection": "right",
+    "defaults": {
+      "terminalClasses": "foot, Alacritty, kitty, com.mitchellh.ghostty, org.omarchy.*",
+      "flakeScale": 100,
+      "settle": "off",
+      "settleColour": "foreground",
+      "settleTolerance": 25,
+      "settleSeconds": 20,
+      "settleOnBottom": true,
+      "windDirection": "right",
+      "windStrength": 15,
+      "gusts": 30,
+      "driftHeight": 10,
+      "blower": false,
+      "blowerRadius": 40,
+      "blowerStrength": 60,
+      "thud": true,
+      "thudVolume": 50,
+      "avalanches": true,
+      "trees": false,
+      "treeCount": 4,
+      "treeSize": "medium",
+      "treeLights": true,
+      "treeStyle": "christmas",
+      "reindeer": false,
+      "reindeerCount": 3,
+      "reindeerSize": "medium",
+      "rudolph": true,
+      "mossCount": 4,
+      "village": false,
+      "villageHouses": 5,
+      "elves": 5,
+      "villageSmoke": true,
+      "carols": true,
+      "carolMinutes": 10,
+      "carolVolume": 50,
+      "steadySeconds": 0,
+      "reindeerJump": 1,
+      "reindeerSounds": true,
+      "ice": true,
+      "iceMinutes": 5,
+      "icicles": true,
+      "iciclesTop": false,
+      "fairyLights": true,
+      "lightsDistance": 160,
+      "elfChat": true,
+      "elfFriends": "",
+      "elfGym": true,
+      "snowmen": true,
+      "snowAngels": true,
+      "sweeping": true,
+      "feedReindeer": true,
+      "ladders": true,
+      "skating": true,
+      "santa": true,
+      "santaMinutes": 15,
+      "foxes": true,
+      "foxCount": 2,
+      "owls": true,
+      "owlCount": 2,
+      "penguins": false,
+      "penguinCount": 4,
+      "penguinHats": true,
+      "seals": false,
+      "animalVolume": 50,
+      "explorers": 2
+    },
+    "schema": [
+      {
+        "key": "terminalClasses",
+        "type": "string",
+        "label": "Window classes",
+        "description": "Comma-separated window classes that get snow. * matches anything, so org.omarchy.* covers every TUI Omarchy launches.",
+        "defaultValue": "foot, Alacritty, kitty, com.mitchellh.ghostty, org.omarchy.*"
+      },
+      {
+        "key": "flakeScale",
+        "type": "integer",
+        "label": "Flake size (%)",
+        "min": 50,
+        "max": 200,
+        "step": 10,
+        "defaultValue": 100,
+        "description": "Scale the snowflakes up or down."
+      },
+      {
+        "key": "settle",
+        "type": "enum",
+        "label": "Snow settles on",
+        "options": [
+          "off",
+          "text",
+          "colour"
+        ],
+        "defaultValue": "off",
+        "description": "Off lets snow fall straight through. Text lands it on anything that isn't the terminal background: letters, box lines, borders. Colour lands it only on pixels close to the settle colour. Settling takes a small, scaled-down capture of each terminal window every 3 seconds (grim, in memory only, never saved)."
+      },
+      {
+        "key": "settleColour",
+        "type": "string",
+        "label": "Settle colour",
+        "defaultValue": "foreground",
+        "description": "Used when snow settles on a colour: a hex value like #ffffff, or foreground, accent or muted to follow your theme."
+      },
+      {
+        "key": "settleTolerance",
+        "type": "integer",
+        "label": "Colour tolerance",
+        "min": 1,
+        "max": 100,
+        "step": 1,
+        "defaultValue": 25,
+        "description": "How close a pixel must be to count. For Text, how far it must be from the background."
+      },
+      {
+        "key": "settleSeconds",
+        "type": "integer",
+        "label": "Melt time (s)",
+        "min": 3,
+        "max": 300,
+        "step": 1,
+        "defaultValue": 20,
+        "description": "Roughly how long a light dusting lasts. Drifts that keep being fed last longer."
+      },
+      {
+        "key": "driftHeight",
+        "type": "integer",
+        "label": "Drift height (px)",
+        "min": 2,
+        "max": 60,
+        "step": 1,
+        "defaultValue": 10,
+        "description": "How deep snow can pile on a ledge. Around 10 sits between lines of text; higher starts burying the line above."
+      },
+      {
+        "key": "avalanches",
+        "type": "boolean",
+        "label": "Avalanches",
+        "defaultValue": true,
+        "description": "A drift that reaches full height collapses: the snow slides off the end of the ledge and tumbles onto the lines below."
+      },
+      {
+        "key": "trees",
+        "type": "boolean",
+        "label": "Christmas trees",
+        "defaultValue": false,
+        "description": "Plant trees on lines where there's room above (they never cover text). Snow settles on their branches. Needs settling on."
+      },
+      {
+        "key": "treeStyle",
+        "type": "enum",
+        "label": "Tree style",
+        "options": [
+          "christmas",
+          "forest"
+        ],
+        "defaultValue": "christmas",
+        "description": "Christmas: decorated trees with a star. Forest: a mix of realistic firs, spruces, pines and saplings."
+      },
+      {
+        "key": "treeCount",
+        "type": "integer",
+        "label": "Trees per window",
+        "min": 1,
+        "max": 100,
+        "step": 1,
+        "defaultValue": 4,
+        "description": "Up to 100; how many actually fit depends on how much open space the window has."
+      },
+      {
+        "key": "treeSize",
+        "type": "enum",
+        "label": "Tree size",
+        "options": [
+          "small",
+          "medium",
+          "large"
+        ],
+        "defaultValue": "medium"
+      },
+      {
+        "key": "treeLights",
+        "type": "boolean",
+        "label": "Twinkling baubles",
+        "defaultValue": true
+      },
+      {
+        "key": "reindeer",
+        "type": "boolean",
+        "label": "Reindeer",
+        "defaultValue": false,
+        "description": "Reindeer wander the ledges, jump between ledges in reach, and dig through the snow to graze reindeer moss. Needs settling on."
+      },
+      {
+        "key": "reindeerCount",
+        "type": "integer",
+        "label": "Reindeer per window",
+        "min": 1,
+        "max": 30,
+        "step": 1,
+        "defaultValue": 3,
+        "description": "A mixed herd of bulls, cows and calves (calves stay with their mother)."
+      },
+      {
+        "key": "reindeerSize",
+        "type": "enum",
+        "label": "Reindeer size",
+        "options": [
+          "small",
+          "medium",
+          "large"
+        ],
+        "defaultValue": "medium"
+      },
+      {
+        "key": "rudolph",
+        "type": "boolean",
+        "label": "Rudolph",
+        "defaultValue": true,
+        "description": "One reindeer in each window has a glowing red nose."
+      },
+      {
+        "key": "mossCount",
+        "type": "integer",
+        "label": "Moss patches per window",
+        "min": 1,
+        "max": 12,
+        "step": 1,
+        "defaultValue": 4
+      },
+      {
+        "key": "village",
+        "type": "boolean",
+        "label": "Elf village",
+        "defaultValue": false,
+        "description": "Cottages and a workshop on the longest open ledge, with snowy roofs, glowing windows and elves going about their business. Needs settling on."
+      },
+      {
+        "key": "villageHouses",
+        "type": "integer",
+        "label": "Houses",
+        "min": 2,
+        "max": 10,
+        "step": 1,
+        "defaultValue": 5
+      },
+      {
+        "key": "elves",
+        "type": "integer",
+        "label": "Elves",
+        "min": 0,
+        "max": 15,
+        "step": 1,
+        "defaultValue": 5
+      },
+      {
+        "key": "villageSmoke",
+        "type": "boolean",
+        "label": "Chimney smoke",
+        "defaultValue": true
+      },
+      {
+        "key": "carols",
+        "type": "boolean",
+        "label": "Carol singing",
+        "defaultValue": true,
+        "description": "Every so often the elves gather round the village tree and sing one of three carols."
+      },
+      {
+        "key": "carolMinutes",
+        "type": "integer",
+        "label": "Minutes between carols",
+        "min": 2,
+        "max": 60,
+        "step": 1,
+        "defaultValue": 10
+      },
+      {
+        "key": "carolVolume",
+        "type": "integer",
+        "label": "Carol volume",
+        "min": 0,
+        "max": 100,
+        "step": 5,
+        "defaultValue": 50
+      },
+      {
+        "key": "settleOnBottom",
+        "type": "boolean",
+        "label": "Settle on window bottom",
+        "defaultValue": true,
+        "description": "Let snow build up along the bottom edge of each window."
+      },
+      {
+        "key": "thud",
+        "type": "boolean",
+        "label": "Thud sounds",
+        "defaultValue": true,
+        "description": "When text moves out from under a drift, the snow falls to the next line and lands with a soft thud."
+      },
+      {
+        "key": "thudVolume",
+        "type": "integer",
+        "label": "Thud volume",
+        "min": 0,
+        "max": 100,
+        "step": 5,
+        "defaultValue": 50
+      },
+      {
+        "key": "windDirection",
+        "type": "enum",
+        "label": "Wind direction",
+        "options": [
+          "right",
+          "left",
+          "variable"
+        ],
+        "defaultValue": "right",
+        "description": "Variable lets the wind slowly swing between left and right."
+      },
+      {
+        "key": "windStrength",
+        "type": "integer",
+        "label": "Wind strength",
+        "min": 0,
+        "max": 100,
+        "step": 5,
+        "defaultValue": 15,
+        "description": "0 falls straight down; 100 drives the snow sideways. Blizzard adds a little on top."
+      },
+      {
+        "key": "gusts",
+        "type": "integer",
+        "label": "Gustiness",
+        "min": 0,
+        "max": 100,
+        "step": 5,
+        "defaultValue": 30,
+        "description": "How much the wind rises and falls in gusts."
+      },
+      {
+        "key": "blower",
+        "type": "boolean",
+        "label": "Snow blower",
+        "defaultValue": false,
+        "description": "Your cursor blows snow away: falling flakes swerve round it and drifts under it are thrown into the air."
+      },
+      {
+        "key": "blowerRadius",
+        "type": "integer",
+        "label": "Blower size (px)",
+        "min": 10,
+        "max": 120,
+        "step": 5,
+        "defaultValue": 40
+      },
+      {
+        "key": "blowerStrength",
+        "type": "integer",
+        "label": "Blower power",
+        "min": 10,
+        "max": 100,
+        "step": 5,
+        "defaultValue": 60
+      },
+      {
+        "key": "steadySeconds",
+        "type": "integer",
+        "label": "Text must stay put for (s)",
+        "defaultValue": 0,
+        "min": 0,
+        "max": 60,
+        "step": 1
+      },
+      {
+        "key": "reindeerJump",
+        "type": "integer",
+        "label": "Reindeer jump height (lines)",
+        "defaultValue": 1,
+        "min": 1,
+        "max": 10,
+        "step": 1
+      },
+      {
+        "key": "reindeerSounds",
+        "type": "boolean",
+        "label": "Reindeer sounds",
+        "defaultValue": true
+      },
+      {
+        "key": "ice",
+        "type": "boolean",
+        "label": "Ice pools",
+        "defaultValue": true,
+        "description": "Snow that lies on a ledge long enough turns to ice, where no snow settles."
+      },
+      {
+        "key": "iceMinutes",
+        "type": "integer",
+        "label": "Minutes before snow turns to ice",
+        "defaultValue": 5,
+        "min": 1,
+        "max": 60,
+        "step": 1
+      },
+      {
+        "key": "icicles",
+        "type": "boolean",
+        "label": "Icicles",
+        "defaultValue": true,
+        "description": "Icicles grow under ledges as snow melts."
+      },
+      {
+        "key": "iciclesTop",
+        "type": "boolean",
+        "label": "Icicles along the top of the window",
+        "defaultValue": false
+      },
+      {
+        "key": "fairyLights",
+        "type": "boolean",
+        "label": "Fairy lights",
+        "defaultValue": true,
+        "description": "Strings of lights between trees and cabins that are close together."
+      },
+      {
+        "key": "lightsDistance",
+        "type": "integer",
+        "label": "Fairy lights reach (px)",
+        "defaultValue": 160,
+        "min": 40,
+        "max": 400,
+        "step": 10
+      },
+      {
+        "key": "explorers",
+        "type": "integer",
+        "label": "Explorer elves",
+        "min": 0,
+        "max": 4,
+        "step": 1,
+        "defaultValue": 2,
+        "description": "Elves who leave the village to explore the window, then find their way home."
+      },
+      {
+        "key": "elfChat",
+        "type": "boolean",
+        "label": "Elves chat",
+        "defaultValue": true
+      },
+      {
+        "key": "elfFriends",
+        "type": "string",
+        "label": "Friends the elves talk about",
+        "defaultValue": "",
+        "description": "Comma-separated names. Kept in shell.json only."
+      },
+      {
+        "key": "elfGym",
+        "type": "boolean",
+        "label": "Elf gymnastics",
+        "defaultValue": true
+      },
+      {
+        "key": "snowmen",
+        "type": "boolean",
+        "label": "Elves build snowmen",
+        "defaultValue": true
+      },
+      {
+        "key": "snowAngels",
+        "type": "boolean",
+        "label": "Snow angels",
+        "defaultValue": true
+      },
+      {
+        "key": "sweeping",
+        "type": "boolean",
+        "label": "Elves sweep their doorsteps",
+        "defaultValue": true
+      },
+      {
+        "key": "feedReindeer",
+        "type": "boolean",
+        "label": "Elves feed reindeer",
+        "defaultValue": true
+      },
+      {
+        "key": "ladders",
+        "type": "boolean",
+        "label": "Elves climb ladders",
+        "defaultValue": true
+      },
+      {
+        "key": "skating",
+        "type": "boolean",
+        "label": "Elves skate on ice",
+        "defaultValue": true
+      },
+      {
+        "key": "santa",
+        "type": "boolean",
+        "label": "Santa visits",
+        "defaultValue": true
+      },
+      {
+        "key": "santaMinutes",
+        "type": "integer",
+        "label": "Minutes between Santa's visits",
+        "defaultValue": 15,
+        "min": 3,
+        "max": 60,
+        "step": 1
+      },
+      {
+        "key": "foxes",
+        "type": "boolean",
+        "label": "Arctic foxes",
+        "defaultValue": true
+      },
+      {
+        "key": "foxCount",
+        "type": "integer",
+        "label": "Foxes per window",
+        "defaultValue": 2,
+        "min": 1,
+        "max": 8,
+        "step": 1
+      },
+      {
+        "key": "owls",
+        "type": "boolean",
+        "label": "Snowy owls",
+        "defaultValue": true
+      },
+      {
+        "key": "owlCount",
+        "type": "integer",
+        "label": "Owls per window",
+        "defaultValue": 2,
+        "min": 1,
+        "max": 6,
+        "step": 1
+      },
+      {
+        "key": "penguins",
+        "type": "boolean",
+        "label": "Penguins",
+        "defaultValue": false
+      },
+      {
+        "key": "penguinCount",
+        "type": "integer",
+        "label": "Penguins per window",
+        "defaultValue": 4,
+        "min": 1,
+        "max": 12,
+        "step": 1
+      },
+      {
+        "key": "penguinHats",
+        "type": "boolean",
+        "label": "Knitted penguin hats",
+        "defaultValue": true
+      },
+      {
+        "key": "seals",
+        "type": "boolean",
+        "label": "Seals in the ice",
+        "defaultValue": false
+      },
+      {
+        "key": "animalVolume",
+        "type": "integer",
+        "label": "Animal and Santa volume",
+        "defaultValue": 50,
+        "min": 0,
+        "max": 100,
+        "step": 5
+      }
+    ]
+  }
+}
