@@ -10,7 +10,8 @@ All of these extras can be switched on or off:
 - Reindeer that graze moss.
 - An elf village of log cabins. The elves chat, sing carols, build snowmen, make snow angels, sweep their doorsteps, climb ladders, skate, feed the reindeer, and go off exploring.
 - Arctic foxes, snowy owls, penguins and seals.
-- Visits from Santa.
+- Visits from Santa, and his sleigh on Christmas Eve.
+- Day and night, changing weather, and a Christmas countdown through December.
 - A snow blower that follows your mouse pointer.
 - Sounds.
 
@@ -61,6 +62,7 @@ Disabling or removing the plugin stops the overlay within a few seconds. The ove
   - `carol` and `stopCarol`
   - `elves <chat|gym|snowman|angel|sweep|ladder>`
   - `visit <santa|fox|owl|penguin|seal|explorer>`
+  - `visit sleigh`, and `pretend "2026-12-24 21:30"` to preview a date and time (`pretend now` to stop)
   - `stats`, which reports per-window counts.
 
 ## CPU

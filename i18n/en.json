@@ -123,5 +123,15 @@
   "typing.fade": "Stop and fade",
   "panel.snowFullscreen": "Snow on fullscreen windows",
   "panel.animationRate": "Animation rate",
-  "unit.perSecond": " /s"
+  "unit.perSecond": " /s",
+  "panel.seasons": "Weather and seasons",
+  "panel.weather": "Weather",
+  "weather.fixed": "As chosen",
+  "weather.changing": "Changing",
+  "panel.dayNight": "Day and night",
+  "daynight.auto": "Follow the sun",
+  "daynight.day": "Always day",
+  "daynight.night": "Always night",
+  "panel.latitude": "Latitude",
+  "panel.christmas": "Christmas countdown"
 }

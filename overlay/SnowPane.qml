@@ -12,6 +12,7 @@
 import QtQuick
 import QtQuick.Particles
 import QtQuick.Shapes
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 import "Model.js" as Model
@@ -70,7 +71,7 @@ Item {
   ImageParticle {
     system: system
     source: Qt.resolvedUrl("flake.png")
-    color: "#ffffff"
+    color: Model.mixHex("#ffffff", "#c3d2ee", pane.snow.night * 0.7)
     alpha: 0.85
     alphaVariation: 0.35
     entryEffect: ImageParticle.Fade
@@ -127,6 +128,8 @@ Item {
   // from the sky and its snow added to the drift.
 
   property var drift: null
+  // Drifts take on a cold blue at night.
+  readonly property color driftColour: Model.mixHex("#eef4ff", "#93a6c8", pane.snow.night * 0.65)
   readonly property real cellW: pane.ledges ? pane.width / pane.ledges.w : pane.cell
   readonly property real cellH: pane.ledges ? pane.height / pane.ledges.h : pane.cell
   // Wind as -1..1 for the drift physics, gusts included.
@@ -382,7 +385,7 @@ Item {
       asynchronous: true
       preferredRendererType: Shape.CurveRenderer
       ShapePath {
-        fillColor: "#eef4ff"
+        fillColor: pane.driftColour
         strokeColor: "transparent"
         strokeWidth: 0
         fillRule: ShapePath.WindingFill
@@ -568,10 +571,10 @@ Item {
     running: pane.villageOn && pane.running && pane.elves.length > 0 && pane.drift !== null
     onTriggered: {
       var S = pane.drift, site = pane.villageSite, dt = interval / 1000
-      var params = { cw: pane.cellW, ch: pane.cellH, random: Math.random, speed: pane.cellW * 2.2,
+      var params = { cw: pane.cellW, ch: pane.cellH, random: Math.random, speed: pane.cellW * 2.2, bedtime: pane.snow.bedtime, advent: pane.snow.advent,
                      world: pane.world, S: S, site: site, houses: pane.houses,
                      skating: pane.cfg.skating, isIce: function(x) { var c = Math.floor(x / pane.cellW); return c >= 0 && c < S.w && S.ice[site.row * S.w + c] === 1 } }
-      if (!pane.carolling)
+      if (!pane.carolling && !pane.snow.bedtime)
         Village.director(pane.elves, pane.world, dt, { S: S, site: site, houses: pane.houses, plaza: pane.plaza,
           deer: pane.faunaOn ? pane.deer : [], cfg: pane.cfg, cw: pane.cellW, ch: pane.cellH, random: Math.random,
           friends: pane.friends, groundY: pane.villageGround })
@@ -604,6 +607,7 @@ Item {
     z: -1
     visible: pane.villageOn
     layer.enabled: pane.villageOn && pane.houses.length > 0
+    layer.effect: MultiEffect { brightness: -0.38 * pane.snow.night; saturation: -0.3 * pane.snow.night }
     Repeater {
       model: pane.villageOn ? pane.houses : []
       delegate: House {
@@ -624,8 +628,33 @@ Item {
       cw: pane.cellW
       ch: pane.cellH
       part: "windows"
+      night: pane.snow.night
       running: pane.running
       z: -1
+    }
+  }
+
+  // Advent: presents pile up by the doors, more each week until Christmas.
+  readonly property int presentsPer: pane.snow.advent > 0 ? Math.min(5, Math.ceil(pane.snow.advent / 5)) : 0
+  Repeater {
+    model: pane.villageOn && pane.presentsPer > 0 ? pane.houses.length * pane.presentsPer : 0
+    delegate: Item {
+      required property int index
+      readonly property var h: pane.houses[Math.floor(index / pane.presentsPer)]
+      readonly property int k: index % pane.presentsPer
+      readonly property var g: h ? Village.geometry(h, pane.cellW, pane.cellH) : null
+      readonly property real u: pane.cellW * 0.62
+      readonly property var cols: ["#c0392b", "#2980b9", "#27ae60", "#f1c40f", "#8e44ad"]
+      readonly property real side: (k % 2 ? 1 : -1)
+      readonly property real wid: u * (1.4 + (k * 37 % 5) * 0.15)
+      z: -0.8
+      x: g ? g.door.x + g.door.w / 2 + side * (g.door.w / 2 + u * 0.8 + Math.floor(k / 2) * u * 1.9) - wid / 2 : 0
+      y: g ? g.ground - (k >= 4 ? u * 1.5 : 0) - wid * 0.85 : 0
+      width: wid; height: wid * 0.85
+      Rectangle { anchors.fill: parent; radius: 1; color: parent.cols[(parent.k + (parent.h ? parent.h.seed : 0)) % 5]; border.color: Qt.darker(color, 1.4); border.width: 0.6 }
+      Rectangle { x: parent.width / 2 - width / 2; width: Math.max(1, parent.u * 0.28); height: parent.height; color: "#fdfefe" }
+      Rectangle { y: parent.height * 0.4; width: parent.width; height: Math.max(1, parent.u * 0.28); color: "#fdfefe" }
+      Rectangle { x: parent.width / 2 - width / 2; y: -height * 0.6; width: parent.u * 0.9; height: parent.u * 0.5; radius: height / 2; color: "#fdfefe" }
     }
   }
 
@@ -811,7 +840,7 @@ Item {
     // Every `carolMinutes`, give or take a quarter.
     interval: pane.cfg.carolMinutes * 60000
     repeat: true
-    running: pane.carolCapable && !pane.carolling
+    running: pane.carolCapable && !pane.carolling && !pane.snow.bedtime
     onTriggered: {
       interval = pane.cfg.carolMinutes * 60000 * (0.75 + Math.random() * 0.5)
       pane.beginCarol()
@@ -1005,16 +1034,17 @@ Item {
     if (!pane.cfg.fairyLights || !pane.settling) { pane.lightWire = ""; pane.lightBulbs = []; return }
     var tg = pane.allTrees().map(function(t) { return Trees.geometry(t, cw, ch) })
     var hg = pane.villageOn || (pane.cfg.village && pane.villageSite) ? pane.houses.map(function(h) { return Village.geometry(h, cw, ch) }) : []
-    var art = Lights.art(Lights.strings(Lights.anchors(tg, hg), pane.cfg.lightsDistance), Math.max(5, cw * 2.2), Math.max(1.1, cw * 0.38))
+    var art = Lights.art(Lights.strings(Lights.anchors(tg, hg), pane.cfg.lightsDistance * (1 + Math.min(24, pane.snow.advent) / 48)), Math.max(5, cw * 2.2), Math.max(1.1, cw * 0.38))
     pane.lightWire = art.wire
     pane.lightBulbs = art.bulbs
   }
-  readonly property string lightsKey: pane.cfg.fairyLights + "/" + pane.cfg.lightsDistance
+  readonly property string lightsKey: pane.cfg.fairyLights + "/" + pane.cfg.lightsDistance + "/" + pane.snow.advent
   onLightsKeyChanged: pane.syncLights()
   Shape {
     anchors.fill: parent
     z: -0.5
     visible: pane.lightWire !== ""
+    opacity: 0.6 + 0.4 * pane.snow.night
     asynchronous: true
     preferredRendererType: Shape.CurveRenderer
     ShapePath {
@@ -1071,6 +1101,7 @@ Item {
     z: -1
     visible: pane.settling
     layer.enabled: pane.settling && pane.treeLayers.length > 0
+    layer.effect: MultiEffect { brightness: -0.42 * pane.snow.night; saturation: -0.3 * pane.snow.night }
     Repeater {
       model: pane.treeLayers.length
       delegate: Shape {

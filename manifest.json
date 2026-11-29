@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.codepilots.terminal-snow",
   "name": "Terminal Snow",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "author": "Autumn Thomson",
   "license": "MIT",
   "description": "Snow that falls on your terminals and settles on the text: drifts, ice and icicles, plus optional trees, fairy lights, reindeer, an elf village, arctic foxes, owls, penguins, seals and visits from Santa. A click-through overlay.",
@@ -101,7 +101,11 @@
       "icicleLength": 24,
       "snowFullscreen": false,
       "whileTyping": "fade",
-      "animationRate": 20
+      "animationRate": 20,
+      "weather": "fixed",
+      "dayNight": "auto",
+      "latitude": 52,
+      "christmas": true
     },
     "schema": [
       {
@@ -654,6 +658,45 @@
         "step": 5,
         "defaultValue": 20,
         "description": "How often elves and animals move. Lower uses less CPU; falling snow always runs at the display's rate."
+      },
+      {
+        "key": "weather",
+        "type": "enum",
+        "options": [
+          "fixed",
+          "changing"
+        ],
+        "label": "Weather",
+        "defaultValue": "fixed",
+        "description": "Fixed uses the chosen intensity; changing drifts from flurry to blizzard and back over about 20 minutes."
+      },
+      {
+        "key": "dayNight",
+        "type": "enum",
+        "options": [
+          "auto",
+          "day",
+          "night"
+        ],
+        "label": "Day and night",
+        "defaultValue": "auto",
+        "description": "Auto darkens the scene after sunset (from the clock and your latitude, no network)."
+      },
+      {
+        "key": "latitude",
+        "type": "integer",
+        "label": "Latitude (for sunset)",
+        "min": -66,
+        "max": 66,
+        "step": 1,
+        "defaultValue": 52
+      },
+      {
+        "key": "christmas",
+        "type": "boolean",
+        "label": "Christmas countdown",
+        "defaultValue": true,
+        "description": "In December presents pile up by the cabins and the lights spread; on Christmas Eve Santa's sleigh flies past."
       }
     ]
   }

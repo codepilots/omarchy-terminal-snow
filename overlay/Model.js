@@ -169,6 +169,10 @@ function buildConfig(s, themeRgb) {
     villageSmoke: s.villageSmoke !== false,
     snowFullscreen: s.snowFullscreen === true,
     animationRate: clampInt(s.animationRate, 10, 30, 20),
+    weather: s.weather === "changing" ? "changing" : "fixed",
+    dayNight: ["auto", "day", "night"].indexOf(s.dayNight) >= 0 ? s.dayNight : "auto",
+    latitude: clampInt(s.latitude, -66, 66, 52),
+    christmas: s.christmas !== false,
     whileTyping: ["normal", "pause", "fade"].indexOf(s.whileTyping) >= 0 ? s.whileTyping : "fade",
     carols: s.carols !== false,
     carolMinutes: clampInt(s.carolMinutes, 2, 60, 10),
@@ -243,4 +247,68 @@ function decodeLedges(text) {
 function parseCursor(text) {
   var m = /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/.exec(String(text).slice(0, 64))
   return m ? [Number(m[1]), Number(m[2])] : null
+}
+
+
+// ---- weather, day and night, Christmas -----------------------------------------
+
+function lerp(a, b, t) { return a + (b - a) * t }
+
+// Changing weather: over a 20-minute cycle the snow goes flurry -> steady ->
+// blizzard -> steady -> flurry, blending smoothly between them. `ms` is the
+// wall clock, so every window agrees. Returns a preset.
+function weatherPreset(ms, cycleMin) {
+  var cyc = (cycleMin || 20) * 60000
+  var t = ((ms % cyc) + cyc) % cyc / cyc            // 0..1 through the cycle
+  // Intensity 0 (flurry) .. 2 (blizzard): a smooth rise and fall with a calm spell.
+  var k = t < 0.25 ? 0 : 1 - Math.cos((t - 0.25) / 0.75 * 2 * Math.PI)   // 0..2..0
+  var a = k < 1 ? PRESETS.flurry : PRESETS.steady, b = k < 1 ? PRESETS.steady : PRESETS.blizzard, f = k < 1 ? k : k - 1
+  return { rate: lerp(a.rate, b.rate, f), speed: lerp(a.speed, b.speed, f), wind: lerp(a.wind, b.wind, f), size: lerp(a.size, b.size, f), intensity: k / 2 }
+}
+
+// Sunrise and sunset (local hours) for a day of the year and latitude, from
+// the standard sunrise equation (no network, no location lookup).
+function sunTimes(dayOfYear, lat, tzOffsetHours, lonDeg) {
+  var rad = Math.PI / 180
+  var decl = -23.44 * Math.cos(2 * Math.PI / 365 * (dayOfYear + 10)) * rad
+  var phi = lat * rad
+  var cosH = (Math.sin(-0.833 * rad) - Math.sin(phi) * Math.sin(decl)) / (Math.cos(phi) * Math.cos(decl))
+  if (cosH > 1) return { rise: 12, set: 12 }      // polar night
+  if (cosH < -1) return { rise: 0, set: 24 }      // midnight sun
+  var h = Math.acos(cosH) / rad / 15
+  // Solar noon in local time: 12 + zone offset - longitude/15.
+  var tz = tzOffsetHours || 0, lon = lonDeg === undefined || lonDeg === null ? tz * 15 : lonDeg
+  var noon = 12 + tz - lon / 15
+  return { rise: noon - h, set: noon + h }
+}
+
+// How dark it is, 0 (day) .. 1 (night), easing over ~45 minutes of twilight.
+// mode: "auto" | "day" | "night".
+function darkness(date, mode, lat) {
+  if (mode === "day") return 0
+  if (mode === "night") return 1
+  var start = new Date(date.getFullYear(), 0, 1)
+  var doy = Math.floor((date - start) / 86400000) + 1
+  var tz = -date.getTimezoneOffset() / 60
+  var st = sunTimes(doy, lat === undefined ? 52 : lat, tz, tz * 15)
+  var hr = date.getHours() + date.getMinutes() / 60
+  var tw = 0.75
+  if (hr >= st.rise + tw && hr <= st.set - tw) return 0
+  if (hr <= st.rise - tw || hr >= st.set + tw) return 1
+  var x = hr < 12 ? (st.rise + tw - hr) / (2 * tw) : (hr - (st.set - tw)) / (2 * tw)
+  return Math.max(0, Math.min(1, x))
+}
+
+// Late night (elves go to bed): 23:00 - 06:00 local.
+function bedtime(date) { var h = date.getHours(); return h >= 23 || h < 6 }
+
+// Advent: day 1..24 in December, 25 and 26 for Christmas itself, else 0.
+function advent(date) { return date.getMonth() === 11 && date.getDate() <= 26 ? date.getDate() : 0 }
+
+// Mix two #rrggbb colours.
+function mixHex(a, b, t) {
+  function ch(h, i) { return parseInt(h.substr(1 + i * 2, 2), 16) }
+  var out = "#"
+  for (var i = 0; i < 3; i++) { var v = Math.round(lerp(ch(a, i), ch(b, i), t)); out += (v < 16 ? "0" : "") + v.toString(16) }
+  return out
 }

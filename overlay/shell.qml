@@ -28,7 +28,15 @@ ShellRoot {
   property string level: "flurry"
   property var config: Model.buildConfig({}, null)
 
-  readonly property var preset: Model.preset(root.level)
+  // The clock for weather, day and night, and Advent (ticks every 20 s).
+  property real dateShift: 0   // set by the "pretend" IPC to preview another date
+  property real now: Date.now()
+  Timer { interval: 20000; repeat: true; running: root.snowing; onTriggered: root.now = Date.now() + root.dateShift }
+  readonly property bool changingWeather: root.config.weather === "changing"
+  readonly property var preset: root.changingWeather ? Model.weatherPreset(root.now, 20) : Model.preset(root.level)
+  readonly property real night: Model.darkness(new Date(root.now), root.config.dayNight, root.config.latitude)
+  readonly property bool bedtime: root.config.dayNight !== "day" && root.night > 0.9 && Model.bedtime(new Date(root.now))
+  readonly property int advent: root.config.christmas ? Model.advent(new Date(root.now)) : 0
   readonly property var patterns: Model.compilePatterns(root.config.classSpec)
   property int geometryTick: 0
 
@@ -188,6 +196,14 @@ ShellRoot {
     // Make the elves do something now: chat gym snowman angel sweep ladder.
     function elves(kind: string): string { root.elfReply = "no village"; root.elfRequest(kind); return root.elfReply }
     // Make an animal or Santa appear now: santa fox owl penguin seal.
+    // Preview another day and time ("2026-12-24 21:00"), or "now" to stop.
+    function pretend(when: string): string {
+      if (when === "now") { root.dateShift = 0; root.now = Date.now(); return "ok" }
+      var d = new Date(when.replace(" ", "T"))
+      if (isNaN(d.getTime())) return "use YYYY-MM-DD HH:MM, or now"
+      root.dateShift = d.getTime() - Date.now(); root.now = d.getTime()
+      return "pretending it is " + d.toString()
+    }
     // What's in each window right now (counts), as JSON.
     function stats(): string { root.statsOut = []; root.statsRequest(); return JSON.stringify(root.statsOut) }
     function visit(kind: string): string { root.visitReply = "no window"; root.visitRequest(kind); return root.visitReply }

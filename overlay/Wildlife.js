@@ -314,7 +314,7 @@ function stepOwl(a, dt, p, events, perchList) {
   a.t -= dt
   if (a.mode === "hoot") { a.phase += dt * 8; if (a.t <= 0) { a.mode = "perch"; a.t = rnd(random, 5, 15) } return }
   if (a.t <= 0) {
-    if (random() < 0.45) { a.mode = "hoot"; a.t = 1.6; events.push({ type: "call", kind: "owl", x: a.x, y: a.y }); return }
+    if (random() < 0.3 + 0.5 * (p.night || 0)) { a.mode = "hoot"; a.t = 1.6; events.push({ type: "call", kind: "owl", x: a.x, y: a.y }); return }
     // Fly somewhere else (a different perch if possible).
     var choices = perchList.filter(function(q) { return Math.abs(q.x - a.x) > 20 || Math.abs(q.y - a.y) > 20 })
     var to = choices.length ? choices[Math.floor(random() * choices.length)] : { x: Math.max(20, Math.min(p.width - 20, a.x + (random() - 0.5) * 300)), y: a.y }

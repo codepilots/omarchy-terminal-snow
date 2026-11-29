@@ -15,6 +15,7 @@ Item {
   property real cw: 4
   property real ch: 4
   property bool running: true
+  property real night: 0   // 0 day .. 1 night: windows glow brighter
   // "art": the static cabin (cached in a layer by SnowPane); "windows": the
   // flickering windows, drawn on top outside the cache.
   property string part: "art"
@@ -83,8 +84,8 @@ Item {
       x: modelData.x; y: modelData.y; width: modelData.w; height: modelData.h
       Rectangle {
         anchors.centerIn: parent
-        width: parent.width * 1.9; height: parent.height * 1.9; radius: width / 2
-        color: "#ffb347"; opacity: 0.13
+        width: parent.width * (1.9 + 0.5 * house.night); height: parent.height * (1.9 + 0.5 * house.night); radius: width / 2
+        color: "#ffb347"; opacity: 0.13 + 0.14 * house.night
       }
       Rectangle {
         anchors.fill: parent

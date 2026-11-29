@@ -62,9 +62,9 @@ The ideas list Terminal Snow was built from, grouped by theme. Wording is kept c
 - [x] **P1 Performance pass.** *(0.21.0: elves and animals update at `animationRate` (10-30/s, default 20, was 30) — the biggest lever, 78% → 63% of a core here; the landing check runs every second frame with the ledge test inlined; the sparkle particle system sleeps when idle.)*
 - [x] **P2 Pause when busy.** *(0.21.0: no snow while a window is fullscreen (`snowFullscreen` to allow it); `whileTyping` stops new snow in the focused window while its text is changing.)*
 - [x] **P3 Readability guard.** *(0.21.0: `whileTyping` = fade (default) also fades that window's snow, drifts, icicles and animals to 30% until the text has been still for 5 s. Drift height over text was already capped by `driftHeight`.)*
-- [ ] **W1 Day and night.** Dimmer scene after dark: brighter cabin windows and lights, more owls, elves go to bed.
-- [ ] **W2 Changing weather.** Flurry to blizzard and back over ~20 minutes, on a timer (no network).
-- [ ] **W3 Christmas countdown.** The village gets busier through December; Santa's sleigh crosses the sky on the 24th.
+- [x] **W1 Day and night.** *(0.22.0: `dayNight` auto/day/night; sunset from the clock and `latitude` (default 52°, no network). After dark drifts and flakes turn blue, trees and cabins darken, windows glow and lights brighten, owls hoot more; 23:00-06:00 elves go to bed (no chats, carols or explorers).)*
+- [x] **W2 Changing weather.** *(0.22.0: `weather` = changing: a 20-minute cycle with a calm spell, blending smoothly from flurry to blizzard and back.)*
+- [x] **W3 Christmas countdown.** *(0.22.0: `christmas`: through December presents pile up by the doors (1-5 each), lights reach further, elves are out more; on the 24th and 25th Santa's sleigh crosses every few minutes. Overlay IPC `pretend "2026-12-24 21:30"` previews a date; `visit sleigh`.)*
 - [ ] **E11 Elves react to your terminal.** A shell hook (instructions only) tells the elves when a command succeeds or fails.
 - [ ] **E12 Snowball fights.**
 - [ ] **E13 Sledging.** Elves and penguins sledge down long slopes.

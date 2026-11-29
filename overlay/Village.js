@@ -358,6 +358,7 @@ function stepElf(e, site, houses, dt, p, groundY) {
   } else if (e.mode === "inside") {
     e.alpha = Math.max(0, e.alpha - dt * 3)
     e.t -= dt
+    if (e.t <= 0 && p.bedtime && random() < 0.85) e.t = 30 + random() * 60 // still asleep
     if (e.t <= 0) {
       e.mode = "idle"; e.t = 0.6 + random()
       e.present = random() < 0.35 ? ["#e74c3c", "#3498db", "#f1c40f", "#9b59b6"][Math.floor(random() * 4)] : null
@@ -388,7 +389,11 @@ function stepElf(e, site, houses, dt, p, groundY) {
     var step = p.speed * dt * (e.skates ? 1.8 : 1)
     if (Math.abs(e.target - e.x) <= step) {
       e.x = e.target
-      if (random() < 0.55) { e.mode = "inside"; e.t = 3 + random() * 6; e.present = null }
+      // Late at night they go to bed; in December they're out and about more.
+      if (random() < (p.bedtime ? 0.95 : 0.55)) {
+        e.mode = "inside"; e.present = null
+        e.t = p.bedtime ? 60 + random() * 120 : (3 + random() * 6) * (1 - Math.min(24, p.advent || 0) / 40)
+      }
       else { e.mode = "idle"; e.t = 1 + random() * 3 }
     } else e.x += e.dir * step
   }

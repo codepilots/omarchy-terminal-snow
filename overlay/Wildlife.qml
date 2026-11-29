@@ -24,6 +24,8 @@ Item {
   property var seals: []
   property var santa: null
   property var explorers: []
+  // Santa's sleigh: { x, y0, dir, phase, sparkle } while it's crossing.
+  property var sleigh: null
   property var holeList: []
   property var perchList: []
   property int tick: 0
@@ -74,13 +76,50 @@ Item {
   Timer {
     interval: 8000 + Math.random() * 20000
     repeat: true
-    running: wild.live && wild.cfg.explorers > wild.explorers.length && wild.home() !== null
+    running: wild.live && wild.cfg.explorers > wild.explorers.length && wild.home() !== null && !wild.pane.snow.bedtime
     onTriggered: {
       var S = wild.pane.drift, h = wild.home()
       if (!S || !h) return
       wild.explorers = wild.explorers.concat([Wild.newExplorer(Fauna, S, h, wild.pane.cellW, wild.pane.cellH, Math.random, wild.nextId++, wild.explorers)])
       interval = 15000 + Math.random() * 45000
     }
+  }
+  function launchSleigh() {
+    var dir = Math.random() < 0.5 ? 1 : -1
+    wild.sleigh = { dir: dir, x: dir > 0 ? -wild.u * 30 : wild.pane.width + wild.u * 30, y0: wild.pane.height * (0.12 + Math.random() * 0.1), phase: 0, sparkle: 0, ho: false }
+  }
+  // On Christmas Eve and Christmas Day, the sleigh crosses every few minutes.
+  Timer {
+    interval: 4 * 60000 + Math.random() * 4 * 60000
+    repeat: true
+    running: wild.live && wild.cfg.christmas && (wild.pane.snow.advent === 24 || wild.pane.snow.advent === 25) && wild.sleigh === null
+    onTriggered: { interval = 4 * 60000 + Math.random() * 6 * 60000; wild.launchSleigh() }
+  }
+  Timer {
+    interval: 33
+    repeat: true
+    running: wild.live && wild.sleigh !== null
+    onTriggered: {
+      var S = wild.sleigh, dt = interval / 1000
+      S.x += S.dir * wild.pane.width / 9 * dt
+      S.phase += dt * 9
+      S.sparkle -= dt
+      if (S.sparkle <= 0) { S.sparkle = 0.18; wild.pane.sparkle(S.x - S.dir * wild.u * 3, S.y0 + Math.sin(S.x / 90) * wild.u * 4 - wild.u) }
+      if (!S.ho && Math.abs(S.x - wild.pane.width / 2) < wild.pane.width * 0.05) { S.ho = true; wild.pane.snow.animalSound("santa", 0.8) }
+      if ((S.dir > 0 && S.x > wild.pane.width + wild.u * 30) || (S.dir < 0 && S.x < -wild.u * 30)) wild.sleigh = null
+      else wild.sleighTick++
+    }
+  }
+  property int sleighTick: 0
+  Sleigh {
+    readonly property int t: wild.sleighTick
+    visible: wild.sleigh !== null
+    z: 3
+    u: wild.u * 1.1
+    x: (t, wild.sleigh ? wild.sleigh.x : 0)
+    y: (t, wild.sleigh ? wild.sleigh.y0 + Math.sin(wild.sleigh.x / 90) * wild.u * 4 : 0)
+    facing: (t, wild.sleigh ? wild.sleigh.dir : 1)
+    phase: (t, wild.sleigh ? wild.sleigh.phase : 0)
   }
   function syncHoles() {
     var S = wild.pane.drift
@@ -118,6 +157,7 @@ Item {
       if (kind === "fox") wild.foxes = wild.foxes.concat([a]); else wild.penguins = wild.penguins.concat([a])
       return "ok"
     }
+    if (kind === "sleigh") { wild.launchSleigh(); return "ok" }
     if (kind === "explorer") {
       var hh = wild.home()
       if (!hh) return "needs a village"
@@ -129,7 +169,7 @@ Item {
       if (!wild.seals.length) return "no ice holes (seals need ice pools)"
       wild.seals[0].mode = "rise"; wild.seals[0].t = 0.6; return "ok"
     }
-    return "kinds: santa fox owl penguin seal explorer"
+    return "kinds: santa fox owl penguin seal explorer sleigh"
   }
   Timer {
     interval: wild.cfg.santaMinutes * 60000
@@ -150,7 +190,7 @@ Item {
     onTriggered: {
       var S = wild.pane.drift, dt = interval / 1000, ev = []
       var p = { cw: wild.pane.cellW, ch: wild.pane.cellH, random: Math.random, speed: wild.pane.cellW * 3.2, width: wild.pane.width, height: wild.pane.height,
-                jumpUp: Math.round(wild.cfg.reindeerJump * wild.pane.lineCells + 1), holes: wild.holeList, life: 50 }
+                jumpUp: Math.round(wild.cfg.reindeerJump * wild.pane.lineCells + 1), holes: wild.holeList, life: 50, night: wild.pane.snow.night }
       var lost = false
       for (var a = 0; a < wild.foxes.length; a++) { Wild.stepFox(Fauna, S, wild.foxes[a], dt, p, ev); if (wild.foxes[a].gone) lost = true }
       for (var b = 0; b < wild.penguins.length; b++) { Wild.stepPenguin(Fauna, S, wild.penguins[b], dt, p, ev); if (wild.penguins[b].gone) lost = true }
