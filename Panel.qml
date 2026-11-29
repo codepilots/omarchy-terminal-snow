@@ -69,7 +69,7 @@ Panel {
     "blower", "blowerRadius", "blowerStrength", "thud", "thudVolume", "avalanches", "trees", "treeStyle", "treeCount", "treeSize", "treeLights",
     "reindeer", "reindeerCount", "reindeerSize", "rudolph", "mossCount",
     "village", "villageHouses", "elves", "villageSmoke", "carols", "carolMinutes", "carolVolume",
-    "steadySeconds", "reindeerJump", "reindeerSounds", "ice", "iceMinutes", "icicles", "iciclesTop", "fairyLights", "lightsDistance", "explorers", "elfChat", "elfFriends", "elfGym", "snowmen", "snowAngels", "sweeping", "feedReindeer", "ladders", "skating", "santa", "santaMinutes", "foxes", "foxCount", "owls", "owlCount", "penguins", "penguinCount", "penguinHats", "seals", "animalVolume"]
+    "steadySeconds", "reindeerJump", "reindeerSounds", "ice", "iceMinutes", "icicles", "iciclesTop", "icicleLength", "fairyLights", "lightsDistance", "explorers", "elfChat", "elfFriends", "elfGym", "snowmen", "snowAngels", "sweeping", "feedReindeer", "ladders", "skating", "santa", "santaMinutes", "foxes", "foxCount", "owls", "owlCount", "penguins", "penguinCount", "penguinHats", "seals", "animalVolume"]
   ShellIpc {
     target: "io.github.codepilots.terminal-snow-config"
     function set(key: string, value: string): string {
@@ -425,6 +425,7 @@ Panel {
                 HalfSwitch { label: strings.t("panel.avalanches"); key: "avalanches"; checked: root.cfg.avalanches }
                 HalfSwitch { label: strings.t("panel.iciclesTop"); key: "iciclesTop"; checked: root.cfg.iciclesTop }
               }
+              SliderRow { visible: root.cfg.icicles; label: strings.t("panel.icicleLength"); key: "icicleLength"; unit: " px"; minimum: 4; maximum: 60; step: 1; value: root.cfg.icicleLength }
               SliderRow { visible: root.cfg.ice; label: strings.t("panel.iceMinutes"); key: "iceMinutes"; unit: " min"; minimum: 1; maximum: 60; step: 1; value: root.cfg.iceMinutes }
             }
           }

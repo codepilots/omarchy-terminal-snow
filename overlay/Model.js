@@ -167,6 +167,7 @@ function buildConfig(s, themeRgb) {
     ice: s.ice !== false,
     iceMinutes: clampInt(s.iceMinutes, 1, 60, 5),
     icicles: s.icicles !== false,
+    icicleLength: clampInt(s.icicleLength, 4, 60, 24),
     iciclesTop: s.iciclesTop === true,
     fairyLights: s.fairyLights !== false,
     lightsDistance: clampInt(s.lightsDistance, 40, 400, 160),

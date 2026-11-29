@@ -59,18 +59,21 @@ const grown = s.bases.filter(i => s.icicle[i] > 0)
 assert(grown.length >= 4, "icicles grew (" + grown.length + ")")
 assert(grown.every(i => i % W < 40), "only under ink with air below")
 assert(grown.length < 35 * 0.7, "not under every cell")
-assert(grown.every(i => s.icicle[i] <= 4 * 3.2 + 1e-6), "capped length")
+assert(grown.every(i => s.icicle[i] <= 12 + 1e-6), "capped length")
 const cols = grown.map(i => i % W).sort((a, b) => a - b), gaps = cols.slice(1).map((c, k) => c - cols[k])
 assert(new Set(gaps).size >= 3, "irregular spacing (gaps " + gaps + ")")
 const ipath = D.iciclePath(s, 4, 4)
 const tops = [...ipath.matchAll(/M[\d.]+ ([\d.]+)Q/g)].map(m => Number(m[1]))
 assert(tops.length && tops.every(y => Math.abs(y - (11 + 3) * 4) < 1e-6), "hang from the underside (y " + tops[0] + ")")
-// a line of text just below: icicles stop short of it
-const s2 = D.rebuild(null, { w: W, h: H, bases: [10 * W + 20, 16 * W + 20], nbL: [-1, -1], nbR: [-1, -1] })
-s2.under = new Uint8Array(W * H); s2.under[10 * W + 20] = 3
-s2.depth[10 * W + 20] = 5; s2.active.push(10 * W + 20); s2.activeFlag[10 * W + 20] = 1
-for (let k = 0; k < 400; k++) { s2.depth[10 * W + 20] = 5; D.step(s2, { ...P, melt: 0.02, icicleRate: 2 }) }
-assert(s2.icicle[10 * W + 20] <= (16 - 14 + 1) * 4 - 1.6 + 1e-6, "stops before the next line (" + s2.icicle[10 * W + 20] + ")")
+// the length setting: the longest reach it, most are shorter
+for (const most of [8, 40]) {
+  const s2 = D.rebuild(null, flat(W, H, 10, 5, 44))
+  s2.under = new Uint8Array(W * H); for (let c = 5; c <= 44; c++) s2.under[10 * W + c] = 3
+  for (let k = 0; k < 3000; k++) { for (let c = 5; c <= 44; c++) { const i = 10 * W + c; s2.depth[i] = 5; if (!s2.activeFlag[i]) { s2.activeFlag[i] = 1; s2.active.push(i) } } D.step(s2, { ...P, melt: 0.02, icicleLength: most, icicleRate: most / 150 }) }
+  const L = s2.bases.map(i => s2.icicle[i]).filter(v => v > 0)
+  assert(L.length >= 4 && Math.max(...L) <= most + 1e-6 && Math.max(...L) >= most * 0.6, "longest near the setting (" + most + ": " + Math.max(...L).toFixed(1) + ")")
+  assert(L.filter(v => v < most * 0.6).length >= L.length * 0.4, "most are shorter")
+}
 for (const i of s.bases) s.depth[i] = 0
 assert(D.shrinkIcicles(s, 60, 0.05))
 const knocked = D.knockIcicles(s, 25 * 4, 14 * 4 + 2, 40, 4, 4)

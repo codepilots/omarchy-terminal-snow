@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.codepilots.terminal-snow",
   "name": "Terminal Snow",
-  "version": "0.20.0",
+  "version": "0.20.1",
   "author": "Autumn Thomson",
   "license": "MIT",
   "description": "Snow that falls on your terminals and settles on the text: drifts, ice and icicles, plus optional trees, fairy lights, reindeer, an elf village, arctic foxes, owls, penguins, seals and visits from Santa. A click-through overlay.",
@@ -97,7 +97,8 @@
       "penguinHats": true,
       "seals": false,
       "animalVolume": 50,
-      "explorers": 2
+      "explorers": 2,
+      "icicleLength": 24
     },
     "schema": [
       {
@@ -444,6 +445,16 @@
         "label": "Icicles",
         "defaultValue": true,
         "description": "Icicles grow under ledges as snow melts."
+      },
+      {
+        "key": "icicleLength",
+        "type": "integer",
+        "label": "Longest icicles (px)",
+        "min": 4,
+        "max": 60,
+        "step": 1,
+        "defaultValue": 24,
+        "description": "How long the longest icicles under ledges grow; most are shorter."
       },
       {
         "key": "iciclesTop",

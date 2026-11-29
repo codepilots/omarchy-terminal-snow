@@ -220,7 +220,7 @@ function step(s, p) {
       depth[c] = Math.max(0, depth[c] - melt); changed = true
       // Meltwater drips off and freezes into icicles at drip points.
       if (grow > 0 && depth[c] > 0.5 && dripPoint(s, c)) {
-        var most = icicleMax(s, c, ch)
+        var most = icicleMax(s, c, ch, p.icicleLength)
         if (s.icicle[c] < most) { s.icicle[c] = Math.min(most, s.icicle[c] + grow); s.icicleDirty = true }
       }
     }
@@ -437,14 +437,12 @@ function dripPoint(s, i) {
   return hash01(i) < chance
 }
 
-// The longest an icicle at cell i grows (px): mostly short, a few long, and
-// never down into the next line of text.
-function icicleMax(s, i, ch) {
+// The longest an icicle at cell i grows (px): `most` (the length setting)
+// for the longest, most of them shorter. Long ones may hang down in front of
+// the line below.
+function icicleMax(s, i, ch, most) {
   var r = hash01(i * 13 + 5)
-  var len = ch * (0.6 + 2.6 * r * r)
-  var col = i % s.w, top = Math.floor(i / s.w) + 1 + (s.under ? s.under[i] : 0)
-  for (var y = top; y < Math.min(s.h, top + 6); y++) if (s.isBase[y * s.w + col]) return Math.min(len, Math.max(0, (y - top + 1) * ch - ch * 0.4))
-  return len
+  return (most > 0 ? most : ch * 3) * (0.25 + 0.75 * Math.pow(r, 1.5))
 }
 
 // Where an icicle at cell i hangs from (px): the underside of the ink.
@@ -529,7 +527,7 @@ function iciclePath(s, cw, ch) {
     var i = s.bases[k], L = s.icicle[i]
     if (!(L > 0.6)) continue
     var col = i % s.w, y = icicleTop(s, i, ch)
-    var half = Math.min(cw * 0.45, 0.5 + L * (0.08 + 0.08 * hash01(i * 11)))
+    var half = Math.min(cw * 0.6, 0.5 + L * (0.06 + 0.06 * hash01(i * 11)))
     var x = (col + 0.5) * cw + (hash01(i * 3) - 0.5) * cw * 0.8
     function f(v) { return Math.round(v * 10) / 10 }
     out.push("M" + f(x - half) + " " + f(y) + "Q" + f(x - half * 0.6) + " " + f(y + L * 0.35) + " " + f(x) + " " + f(y + L) +

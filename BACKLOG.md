@@ -42,7 +42,7 @@ The ideas list Terminal Snow was built from, grouped by theme. Wording is kept c
 ## Ice and snow
 
 - [x] **I1 Ice pools.** *(0.19.0: snow lying `iceMinutes` turns to ice (runs of 4-24 cells, up to 4 pools, thaw after twice that); nothing settles or slumps onto it.)* Snow that has sat on a ledge for x minutes may turn into an ice pool, where no snow settles.
-- [x] **I2 Icicles.** *(0.19.0: hang from the underside of text and lines (ledges.py measures the ink below each ledge) in patchy clusters, never into the next line, as snow melts, sublimate when bare, the blower knocks them off; `iciclesTop` for the window top.)* As snow melts, icicles grow under ledges and, as an option, along the top of the window.
+- [x] **I2 Icicles.** *(0.19.0: hang from the underside of text and lines (ledges.py measures the ink below each ledge) in patchy clusters, as snow melts; `icicleLength` (4-60 px, default 24) sets how long the longest grow, most are shorter (0.20.1), sublimate when bare, the blower knocks them off; `iciclesTop` for the window top.)* As snow melts, icicles grow under ledges and, as an option, along the top of the window.
 
 ## Scenery
 

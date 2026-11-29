@@ -266,7 +266,7 @@ Item {
         dt: interval / 1000, cellW: pane.cellW, cellH: pane.cellH,
         repose: pane.cellW * 0.6, wind: pane.windNow,
         melt: 0.15 / pane.cfg.settleSeconds, maxDepth: pane.cfg.driftHeight,
-        icicles: pane.cfg.icicles, icicleRate: pane.cellH * 0.004
+        icicles: pane.cfg.icicles, icicleLength: pane.cfg.icicleLength, icicleRate: pane.cfg.icicleLength / 150
       })
       var iceChanged = Drift.tickIce(pane.drift, { dt: interval / 1000, iceSeconds: pane.cfg.ice ? pane.cfg.iceMinutes * 60 : 0, iceMax: 4 })
       if (iceChanged) { changed = true; pane.iceTick++ }

@@ -114,5 +114,6 @@
   "panel.foxCount": "Foxes",
   "panel.owlCount": "Owls",
   "panel.penguinCount": "Penguins",
-  "panel.explorers": "Explorers (leave the village)"
+  "panel.explorers": "Explorers (leave the village)",
+  "panel.icicleLength": "Longest icicles"
 }
