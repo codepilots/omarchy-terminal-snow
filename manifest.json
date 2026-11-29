@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.codepilots.terminal-snow",
   "name": "Terminal Snow",
-  "version": "0.22.0",
+  "version": "0.23.0",
   "author": "Autumn Thomson",
   "license": "MIT",
   "description": "Snow that falls on your terminals and settles on the text: drifts, ice and icicles, plus optional trees, fairy lights, reindeer, an elf village, arctic foxes, owls, penguins, seals and visits from Santa. A click-through overlay.",
@@ -105,7 +105,11 @@
       "weather": "fixed",
       "dayNight": "auto",
       "latitude": 52,
-      "christmas": true
+      "christmas": true,
+      "terminalReactions": true,
+      "snowballs": true,
+      "sledging": true,
+      "footprints": true
     },
     "schema": [
       {
@@ -697,6 +701,31 @@
         "label": "Christmas countdown",
         "defaultValue": true,
         "description": "In December presents pile up by the cabins and the lights spread; on Christmas Eve Santa's sleigh flies past."
+      },
+      {
+        "key": "terminalReactions",
+        "type": "boolean",
+        "label": "Elves react to your commands",
+        "defaultValue": true,
+        "description": "Needs the shell hook in hooks/ (see the README)."
+      },
+      {
+        "key": "snowballs",
+        "type": "boolean",
+        "label": "Snowball fights",
+        "defaultValue": true
+      },
+      {
+        "key": "sledging",
+        "type": "boolean",
+        "label": "Sledging off the roofs",
+        "defaultValue": true
+      },
+      {
+        "key": "footprints",
+        "type": "boolean",
+        "label": "Footprints in deep snow",
+        "defaultValue": true
       }
     ]
   }

@@ -65,10 +65,10 @@ The ideas list Terminal Snow was built from, grouped by theme. Wording is kept c
 - [x] **W1 Day and night.** *(0.22.0: `dayNight` auto/day/night; sunset from the clock and `latitude` (default 52°, no network). After dark drifts and flakes turn blue, trees and cabins darken, windows glow and lights brighten, owls hoot more; 23:00-06:00 elves go to bed (no chats, carols or explorers).)*
 - [x] **W2 Changing weather.** *(0.22.0: `weather` = changing: a 20-minute cycle with a calm spell, blending smoothly from flurry to blizzard and back.)*
 - [x] **W3 Christmas countdown.** *(0.22.0: `christmas`: through December presents pile up by the doors (1-5 each), lights reach further, elves are out more; on the 24th and 25th Santa's sleigh crosses every few minutes. Overlay IPC `pretend "2026-12-24 21:30"` previews a date; `visit sleigh`.)*
-- [ ] **E11 Elves react to your terminal.** A shell hook (instructions only) tells the elves when a command succeeds or fails.
-- [ ] **E12 Snowball fights.**
-- [ ] **E13 Sledging.** Elves and penguins sledge down long slopes.
-- [ ] **E14 Footprints** in deep snow, filling in again.
+- [x] **E11 Elves react to your terminal.** *(0.23.0: hooks/terminal-snow.{bash,zsh,fish} write one line to $XDG_RUNTIME_DIR/terminal-snow-event for commands ≥ 3 s; elves who are out cheer (jump, "Hurra!") or groan (head shake, "Ai…"); `terminalReactions`.)* A shell hook (instructions only) tells the elves when a command succeeds or fails.
+- [x] **E12 Snowball fights.** *(0.23.0: two elves 5-16 cells apart scoop snow and take turns throwing; snowballs arc, burst in a puff, the target ducks; the snow moves with the ball. `snowballs`.)*
+- [x] **E13 Sledging.** *(0.23.0: on the cabin roofs: ladder up the wall, walk to the ridge, sit on a sledge, accelerate down the slope, fly off the eaves, land in a puff, put the ladder away. Penguins already belly-slide. `sledging`.)* Elves and penguins sledge down long slopes.
+- [x] **E14 Footprints** *(0.23.0: elves, explorers, reindeer, foxes and penguins leave prints on snow deeper than a third of a row; three fading bands over 90 s. `footprints`.)* in deep snow, filling in again.
 - [ ] **M1 Animated preview** (GIF/MP4) for the README.
 
 ## Suggested order (done)

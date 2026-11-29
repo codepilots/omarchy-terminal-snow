@@ -515,7 +515,7 @@ function elvish(random, n, ask) {
 function visibleOut(e) { return !e.act && !e.carol && (e.mode === "walk" || e.mode === "idle") && e.alpha >= 0.99 }
 
 // Village world state for the director.
-function newWorld() { return { snowmen: [], angels: [], ladders: [], events: [] } }
+function newWorld() { return { snowmen: [], angels: [], ladders: [], events: [], snowballs: [], prints: [] } }
 
 // Snow on the site row at column col (a base, not ice), or -1.
 function siteCell(S, site, col) {
@@ -599,6 +599,18 @@ function director(elves, world, dt, ctx) {
       if (near.length >= 3 && random() < dt * 0.5) { startGym(near.slice(0, 3), ctx); return }
     }
   }
+  // Two a little apart, with snow about: a snowball fight.
+  if (cfg.snowballs && free.length >= 2 && random() < dt * 0.25) {
+    for (var sa = 0; sa < free.length; sa++) for (var sb = sa + 1; sb < free.length; sb++) {
+      var gap = Math.abs(free[sa].x - free[sb].x) / cw
+      if (gap >= 5 && gap <= 16 && snowNear(ctx.S, ctx.site, Math.floor(free[sa].x / cw), 3) > ch * 0.6) {
+        var fight = { volleys: 3 + Math.floor(random() * 3) }
+        startAct(free[sa], { kind: "snowball", t: 0, dur: 99, foe: free[sb], fight: fight, turn: true, wait: 0.3 })
+        startAct(free[sb], { kind: "snowball", t: 0, dur: 99, foe: free[sa], fight: fight, turn: false, wait: 1.0 })
+        return
+      }
+    }
+  }
   // Two meeting: a chat.
   if (cfg.elfChat && free.length >= 2) {
     for (var i = 0; i < free.length; i++) for (var j = i + 1; j < free.length; j++) {
@@ -642,6 +654,10 @@ function director(elves, world, dt, ctx) {
     } else if (cfg.sweeping && r < dt * 0.05 && r >= dt * 0.032 && e.home >= 0 && ctx.houses[e.home]) {
       var dx = doorX(ctx.houses[e.home], cw, ch)
       if (snowNear(ctx.S, ctx.site, Math.floor(dx / cw), 2) > ch * 0.8) { e.target = dx; startAct(e, { kind: "sweep", t: 0, dur: 6, door: dx, walking: true }) }
+    } else if (cfg.sledging && r < dt * 0.066 && r >= dt * 0.058 && ctx.houses.length && world.ladders.length < 2) {
+      var hk = 0, hd = 1e9
+      for (var hq = 0; hq < ctx.houses.length; hq++) { var hx = geometry(ctx.houses[hq], cw, ch).cx; if (Math.abs(hx - e.x) < hd) { hd = Math.abs(hx - e.x); hk = hq } }
+      startSledge(e, world, ctx.houses, hk, random() < 0.5 ? -1 : 1, cw, ch, ctx.groundY)
     } else if (cfg.ladders && r < dt * 0.058 && r >= dt * 0.05) {
       var tg = ladderTarget(ctx.S, ctx.site, col)
       var lad = tg ? { x: (tg.col + 0.5) * cw, top: (tg.row + 1) * ch - ctx.S.depth[tg.i], shown: 0 } : null
@@ -764,6 +780,41 @@ function stepAct(e, dt, p, groundY) {
       if (mv > 0) { p.S.depth[i] -= mv; p.S.depth[j] += mv; touch(p.S, i); touch(p.S, j); if (random() < dt * 5) W.events.push({ type: "puff", x: (dc + side * 2) * p.cw, y: groundY(e.x) - p.ch * 0.5 }) }
     }
     if (A.t >= A.dur) endAct(e, random, 40 + random() * 30)
+  } else if (A.kind === "sledge") {
+    stepSledge(e, A, dt, p, groundY)
+    return
+  } else if (A.kind === "snowball") {
+    // Take turns: scoop snow, throw, and duck when one comes your way.
+    var foe = A.foe
+    if (!foe || foe.act !== null && foe.act.kind !== "snowball") { endAct(e, random, 20); return }
+    e.dir = foe.x > e.x ? 1 : -1
+    if (A.hit > 0) { A.hit -= dt; e.pose = "bow"; e.spin = -12 * e.dir }
+    else if (A.turn) {
+      A.wait -= dt
+      if (A.wait > 0.5) { e.pose = "pack"; e.phase += dt * 10; e.spin = 0 }
+      else if (A.wait > 0) { e.pose = "up"; e.spin = 0 }
+      else {
+        // Throw: the snow comes off the ground here and lands by the foe.
+        var gotB = p.S ? takeSnow(p.S, p.site, Math.floor(e.x / p.cw), 3, p.ch * 0.25) : 0
+        W.snowballs.push({ x0: e.x + e.dir * p.cw * 0.5, y0: groundY(e.x) - p.cw * 0.62 * 4.5, x1: foe.x, y1: groundY(foe.x) - p.cw * 0.62 * 3, t: 0, dur: 0.55 + Math.abs(foe.x - e.x) / (p.cw * 40), mass: gotB, target: foe })
+        A.turn = false; A.fight.volleys--
+        if (foe.act && foe.act.kind === "snowball") { foe.act.turn = A.fight.volleys > 0; foe.act.wait = 1.1 + random() * 0.6 }
+        e.pose = ""
+      }
+    } else { e.pose = ""; e.spin = 0 }
+    if (A.fight.volleys <= 0 && !A.turn && A.t > 1 && W.snowballs.every(function(b) { return b.target !== e })) { e.spin = 0; endAct(e, random, 50 + random() * 40); return }
+  } else if (A.kind === "cheer") {
+    var c1 = Math.max(0, A.t)
+    e.pose = "up"
+    e.lift = Math.abs(Math.sin(c1 * 5.5)) * p.ch * 1.1 * (c1 < 1.7 ? 1 : 0)
+    e.bubble = c1 > 0.2 && c1 < 1.6 ? "Hurra!" : ""
+    if (A.t >= A.dur) { endAct(e, random, 4); return }
+  } else if (A.kind === "groan") {
+    var c2 = Math.max(0, A.t)
+    e.pose = "bow"
+    e.dir = Math.sin(c2 * 9) > 0 ? 1 : -1 // shaking its head
+    e.bubble = c2 > 0.2 && c2 < 1.8 ? "Ai…" : ""
+    if (A.t >= A.dur) { endAct(e, random, 4); return }
   } else if (A.kind === "feed") {
     var R = A.deer
     e.pose = "feed"
@@ -826,7 +877,7 @@ function snowmanBalls(m, u) {
 // Start an activity now (IPC / testing): picks visible elves, ignoring
 // chance and cooldowns. Returns "ok" or why not.
 function forceAct(elves, world, kind, ctx) {
-  var want = kind === "gym" ? 3 : kind === "chat" ? 2 : 1
+  var want = kind === "gym" ? 3 : kind === "chat" || kind === "snowball" ? 2 : 1
   var free = elves.filter(function(e) { return !e.act && !e.carol && e.mode !== "inside" })
   // Call elves out of their houses if there aren't enough about.
   for (var k = 0; k < elves.length && free.length < want; k++)
@@ -868,5 +919,176 @@ function forceAct(elves, world, kind, ctx) {
     lad.bottom = ctx.groundY(lad.x)
     world.ladders.push(lad); startAct(e, { kind: "ladder", t: 0, ladder: lad, stage: "carry" }); return lad.eave ? "ok (cabin eaves)" : "ok"
   }
-  return "kinds: chat gym snowman angel sweep ladder"
+  if (kind === "sledge") {
+    var hk2 = 0, hd2 = 1e9
+    for (var hq2 = 0; hq2 < ctx.houses.length; hq2++) { var hx2 = geometry(ctx.houses[hq2], cw, ch).cx; if (Math.abs(hx2 - e.x) < hd2) { hd2 = Math.abs(hx2 - e.x); hk2 = hq2 } }
+    if (!ctx.houses.length) return "no cabins"
+    startSledge(e, world, ctx.houses, hk2, Math.random() < 0.5 ? -1 : 1, cw, ch, ctx.groundY); return "ok"
+  }
+  if (kind === "snowball") {
+    if (free.length < 2) return "needs 2 elves"
+    free[1].x = free[0].x + cw * 9
+    var fight = { volleys: 4 }
+    startAct(free[0], { kind: "snowball", t: 0, dur: 99, foe: free[1], fight: fight, turn: true, wait: 0.3 })
+    startAct(free[1], { kind: "snowball", t: 0, dur: 99, foe: free[0], fight: fight, turn: false, wait: 1.0 })
+    return "ok"
+  }
+  return "kinds: chat gym snowman angel sweep ladder sledge snowball"
+}
+
+// ---- reacting to the terminal ------------------------------------------------------
+
+// A command finished in the terminal: elves who are out cheer (jump, arms
+// up) for success, or slump and shake their heads for a failure.
+function react(elves, ok, random) {
+  var n = 0
+  for (var i = 0; i < elves.length; i++) {
+    var e = elves[i]
+    if (e.act || e.carol || e.mode === "inside" || e.alpha < 0.5) continue
+    startAct(e, { kind: ok ? "cheer" : "groan", t: -random() * 0.3, dur: ok ? 2.2 : 2.4 })
+    e.bubble = ""
+    n++
+  }
+  return n
+}
+
+// Snowballs in flight: arc to the target, burst into a puff, and leave
+// their snow on the ground there.
+function stepSnowballs(world, dt, S, site, cw) {
+  var keep = []
+  for (var k = 0; k < world.snowballs.length; k++) {
+    var b = world.snowballs[k]
+    b.t += dt
+    if (b.t < b.dur) { keep.push(b); continue }
+    world.events.push({ type: "puff", x: b.x1, y: b.y1 })
+    if (b.target && b.target.act && b.target.act.kind === "snowball") b.target.act.hit = 0.5
+    if (S && b.mass > 0) {
+      var i = siteCell(S, site, Math.floor(b.x1 / cw))
+      if (i >= 0) { S.depth[i] += b.mass; touch(S, i) }
+    }
+  }
+  world.snowballs = keep
+}
+function snowballAt(b) {
+  var f = Math.min(1, b.t / b.dur)
+  var h = Math.abs(b.x1 - b.x0) * 0.35
+  return { x: b.x0 + (b.x1 - b.x0) * f, y: b.y0 + (b.y1 - b.y0) * f - h * 4 * f * (1 - f) }
+}
+
+// Footprints: walkers on deep snow leave prints that fill in again.
+// walkers: [{ x, y, mode, id, kind }]; adds to world.prints [{ x, y, age, big }].
+function stepPrints(world, dt, walkers, depthAt, minDepth) {
+  for (var k = world.prints.length - 1; k >= 0; k--) {
+    world.prints[k].age += dt
+    if (world.prints[k].age > 90) world.prints.splice(k, 1)
+  }
+  for (var w = 0; w < walkers.length; w++) {
+    var a = walkers[w]
+    if (a.mode !== "walk" || !(depthAt(a.x, a) >= minDepth)) continue
+    var last = world.lastPrint || (world.lastPrint = {})
+    var key = a.kind + a.id, lp = last[key]
+    var step = a.kind === "elf" ? 3 : 5
+    if (lp !== undefined && Math.abs(a.x - lp) < step) continue
+    last[key] = a.x
+    world.prints.push({ x: a.x, y: a.y, age: 0, big: a.kind !== "elf", side: world.prints.length % 2 })
+    if (world.prints.length > 240) world.prints.shift()
+  }
+}
+
+// The prints as SVG: small ovals, in three age bands (fading as they fill in).
+function printPaths(world, u) {
+  var out = ["", "", ""]
+  function f(v) { return Math.round(v * 10) / 10 }
+  for (var k = 0; k < world.prints.length; k++) {
+    var p = world.prints[k], band = p.age < 30 ? 0 : p.age < 60 ? 1 : 2
+    var rx = (p.big ? 0.5 : 0.32) * u, ry = rx * 0.45, x = p.x + (p.side ? 0.35 : -0.35) * u, y = p.y - ry * 0.6
+    out[band] += "M" + f(x - rx) + " " + f(y) + "a" + f(rx) + " " + f(ry) + " 0 1 0 " + f(2 * rx) + " 0a" + f(rx) + " " + f(ry) + " 0 1 0 " + f(-2 * rx) + " 0Z"
+  }
+  return out
+}
+
+// ---- sledging off the cabin roofs -----------------------------------------------
+
+function roofY(g, x) {
+  var t = g.roof, half = (t.rightX - t.leftX) / 2
+  return t.baseY - (t.baseY - t.apexY) * Math.max(0, 1 - Math.abs(x - t.apexX) / half)
+}
+
+// Start a sledge run on house k, down its `side` (-1 left, 1 right).
+function startSledge(e, world, houses, k, side, cw, ch, groundY) {
+  var g = geometry(houses[k], cw, ch)
+  var lx = side < 0 ? g.wall.x + cw * 0.6 : g.wall.x + g.wall.w - cw * 0.6
+  var lad = { x: lx, top: g.wall.y, bottom: groundY(lx), shown: 0 }
+  world.ladders.push(lad)
+  startAct(e, { kind: "sledge", t: 0, stage: "carry", house: k, side: side, ladder: lad, v: 0 })
+  e.sledgeOn = false
+}
+
+function stepSledge(e, A, dt, p, groundY) {
+  var W = p.world, g = geometry(p.houses[A.house], p.cw, p.ch), L = A.ladder, random = p.random
+  var t = g.roof, half = (t.rightX - t.leftX) / 2, slope = Math.atan2(t.baseY - t.apexY, half)
+  if (A.stage === "carry") {
+    e.pose = "carry"
+    if (walkTo(e, L.x, dt, p)) { A.stage = "lean"; A.t = 0 }
+    e.pose = "carry"; e.y = groundY(e.x); return
+  }
+  if (A.stage === "lean") { L.shown = Math.min(1, A.t / 0.7); e.pose = "up"; e.y = groundY(e.x); if (A.t >= 0.7) { A.stage = "up"; A.t = 0 } return }
+  if (A.stage === "up") {
+    e.pose = "climb"; e.phase += dt * 6
+    var top = roofY(g, L.x)
+    e.y = Math.max(top, groundY(e.x) - A.t * p.ch * 3)
+    if (e.y <= top) { A.stage = "roof"; A.t = 0 }
+    return
+  }
+  if (A.stage === "roof") {
+    // Up the roof to the ridge, sledge under one arm.
+    e.pose = "carry"; e.dir = -A.side; e.phase += dt * 7
+    e.x += e.dir * p.speed * 0.6 * dt
+    if ((A.side < 0 && e.x >= t.apexX) || (A.side > 0 && e.x <= t.apexX)) { e.x = t.apexX; A.stage = "sit"; A.t = 0 }
+    e.y = roofY(g, e.x)
+    e.spin = 0
+    return
+  }
+  if (A.stage === "sit") {
+    e.sledgeOn = true; e.pose = "sit"; e.dir = A.side; e.y = roofY(g, e.x); e.spin = 0
+    if (A.t > 0.7) { A.stage = "slide"; A.t = 0; A.v = p.cw * 2 }
+    return
+  }
+  if (A.stage === "slide") {
+    A.v += 260 * Math.sin(slope) * dt
+    e.x += A.side * A.v * Math.cos(slope) * dt
+    e.spin = A.side * slope * 180 / Math.PI
+    var edge = A.side < 0 ? t.leftX : t.rightX
+    if ((A.side < 0 && e.x <= edge) || (A.side > 0 && e.x >= edge)) {
+      e.x = edge; A.stage = "fly"; A.vx = A.side * A.v * Math.cos(slope); A.vy = A.v * Math.sin(slope)
+    }
+    e.y = roofY(g, e.x)
+    return
+  }
+  if (A.stage === "fly") {
+    A.vy += 500 * dt
+    e.x += A.vx * dt; e.y += A.vy * dt
+    e.spin = Math.atan2(A.vy, Math.abs(A.vx)) * 180 / Math.PI * A.side
+    var lo = p.site.c0 * p.cw, hi = (p.site.c1 + 1) * p.cw
+    if (e.x < lo || e.x > hi) { A.vx = -A.vx * 0.3; e.x = Math.max(lo, Math.min(hi, e.x)) }
+    if (e.y >= groundY(e.x)) {
+      e.y = groundY(e.x); e.spin = 0; A.stage = "landed"; A.t = 0
+      W.events.push({ type: "puff", x: e.x, y: e.y - p.ch }); W.events.push({ type: "puff", x: e.x + A.side * p.cw, y: e.y - p.ch * 0.5 })
+    }
+    return
+  }
+  if (A.stage === "landed") {
+    e.pose = A.t < 0.8 ? "sit" : "up"; e.y = groundY(e.x)
+    if (A.t > 1.6) { e.sledgeOn = false; A.stage = "fetch"; A.t = 0 }
+    return
+  }
+  if (A.stage === "fetch") {
+    // Back to the ladder and put it away.
+    e.pose = "carry"
+    if (walkTo(e, L.x, dt, p)) { A.stage = "away"; A.t = 0 }
+    e.pose = "carry"; e.y = groundY(e.x); return
+  }
+  L.shown = Math.max(0, 1 - A.t / 0.6)
+  if (A.t >= 0.6) { var at = W.ladders.indexOf(L); if (at >= 0) W.ladders.splice(at, 1); endAct(e, random, 60 + random() * 60) }
+  e.y = groundY(e.x)
 }

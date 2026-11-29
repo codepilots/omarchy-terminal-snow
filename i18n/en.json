@@ -133,5 +133,9 @@
   "daynight.day": "Always day",
   "daynight.night": "Always night",
   "panel.latitude": "Latitude",
-  "panel.christmas": "Christmas countdown"
+  "panel.christmas": "Christmas countdown",
+  "panel.snowballs": "Snowballs",
+  "panel.sledging": "Sledging",
+  "panel.footprints": "Footprints",
+  "panel.terminalReactions": "Cheer commands"
 }

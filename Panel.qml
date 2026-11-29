@@ -69,7 +69,7 @@ Panel {
     "blower", "blowerRadius", "blowerStrength", "thud", "thudVolume", "avalanches", "trees", "treeStyle", "treeCount", "treeSize", "treeLights",
     "reindeer", "reindeerCount", "reindeerSize", "rudolph", "mossCount",
     "village", "villageHouses", "elves", "villageSmoke", "carols", "carolMinutes", "carolVolume",
-    "steadySeconds", "reindeerJump", "reindeerSounds", "ice", "iceMinutes", "icicles", "iciclesTop", "icicleLength", "fairyLights", "lightsDistance", "explorers", "weather", "dayNight", "latitude", "christmas", "snowFullscreen", "whileTyping", "animationRate", "elfChat", "elfFriends", "elfGym", "snowmen", "snowAngels", "sweeping", "feedReindeer", "ladders", "skating", "santa", "santaMinutes", "foxes", "foxCount", "owls", "owlCount", "penguins", "penguinCount", "penguinHats", "seals", "animalVolume"]
+    "steadySeconds", "reindeerJump", "reindeerSounds", "ice", "iceMinutes", "icicles", "iciclesTop", "icicleLength", "fairyLights", "lightsDistance", "explorers", "terminalReactions", "snowballs", "sledging", "footprints", "weather", "dayNight", "latitude", "christmas", "snowFullscreen", "whileTyping", "animationRate", "elfChat", "elfFriends", "elfGym", "snowmen", "snowAngels", "sweeping", "feedReindeer", "ladders", "skating", "santa", "santaMinutes", "foxes", "foxCount", "owls", "owlCount", "penguins", "penguinCount", "penguinHats", "seals", "animalVolume"]
   ShellIpc {
     target: "io.github.codepilots.terminal-snow-config"
     function set(key: string, value: string): string {
@@ -82,7 +82,7 @@ Panel {
     function get(): string { return JSON.stringify(root.cfg) }
     // Layout check: each page's natural height vs the room the panel has.
     function heights(): string {
-      return JSON.stringify({ room: panel.availableCardHeight, cap: Style.space(900), width: panel.contentWidth,
+      return JSON.stringify({ room: panel.availableCardHeight, cap: Style.space(980), width: panel.contentWidth,
         inset: panel.verticalContentInset, total: panel.loadedContentHeight, pages: root.pageH })
     }
     function page(name: string): string {
@@ -244,7 +244,7 @@ Panel {
     open: root.opened
     focusTarget: panel.loadedContent
     contentWidth: panel.fittedContentWidth(Style.space(480))
-    contentHeight: panel.fittedContentHeight(panel.loadedContentHeight, Style.space(900))
+    contentHeight: panel.fittedContentHeight(panel.loadedContentHeight, Style.space(980))
 
     content: PanelKeyCatcher {
       implicitHeight: column.implicitHeight
@@ -539,6 +539,10 @@ Panel {
                 HalfSwitch { label: strings.t("panel.feedReindeer"); key: "feedReindeer"; checked: root.cfg.feedReindeer }
                 HalfSwitch { label: strings.t("panel.ladders"); key: "ladders"; checked: root.cfg.ladders }
                 HalfSwitch { label: strings.t("panel.skating"); key: "skating"; checked: root.cfg.skating }
+                HalfSwitch { label: strings.t("panel.snowballs"); key: "snowballs"; checked: root.cfg.snowballs }
+                HalfSwitch { label: strings.t("panel.sledging"); key: "sledging"; checked: root.cfg.sledging }
+                HalfSwitch { label: strings.t("panel.footprints"); key: "footprints"; checked: root.cfg.footprints }
+                HalfSwitch { label: strings.t("panel.terminalReactions"); key: "terminalReactions"; checked: root.cfg.terminalReactions }
               }
               TextField {
                 visible: root.cfg.elfChat

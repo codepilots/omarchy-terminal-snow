@@ -1,7 +1,7 @@
 // Run: node tests/village.test.js
 const fs = require("fs"), path = require("path"), assert = require("assert")
 const load = (f, names) => new Function(fs.readFileSync(path.join(__dirname, "..", "overlay", f), "utf8").replace(/^\.pragma library\s*/, "") + "; return {" + names + "}")()
-const V = load("Village.js", "findSite, layout, geometry, cells, mergeCells, withoutSite, siteValid, newElf, stepElf, doorX, capSite, cabin, plaza, villageTree, carolSpots, startCarol, carolReady, endCarol, newWorld, director, stepWorld, snowmanBalls, friendList, elvish, ladderTarget, takeSnow, startChat, startGym, eaveTarget, forceAct")
+const V = load("Village.js", "findSite, layout, geometry, cells, mergeCells, withoutSite, siteValid, newElf, stepElf, doorX, capSite, cabin, plaza, villageTree, carolSpots, startCarol, carolReady, endCarol, newWorld, director, stepWorld, snowmanBalls, friendList, elvish, ladderTarget, takeSnow, startChat, startGym, eaveTarget, forceAct, react, stepSnowballs, snowballAt, stepPrints, printPaths, startSledge, roofY")
 const D = load("Drift.js", "rebuild, deposit, step")
 const w = 200, h = 80, cw = 4, ch = 4
 function L(rows) {
@@ -304,6 +304,83 @@ for (const hs of houses.concat(V.layout(site, 8, 7))) {
       last = e.mode
     }
     assert(onIce && kneels === 2 && !e.skates, "on and off again (" + kneels + ")")
+  }
+}
+// reacting to the terminal
+{
+  const mk = (seed) => { let x = seed; return () => (x = (x * 16807) % 2147483647) / 2147483647 }
+  const hs = V.layout(site, 4, 3), rnd = mk(4)
+  const el = [0, 1, 2].map(i => { const e = V.newElf(site, hs, cw, ch, rnd, i); e.mode = "idle"; e.alpha = 1; return e })
+  el[2].mode = "inside"; el[2].alpha = 0
+  assert.strictEqual(V.react(el, true, rnd), 2, "only elves who are out react")
+  let lifted = 0, said = new Set()
+  for (let k = 0; k < 120; k++) { for (const e of el) V.stepElf(e, site, hs, 0.033, { cw, ch, random: rnd, speed: 9, world: V.newWorld(), S: null, site, houses: hs }, () => 79 * ch); lifted = Math.max(lifted, el[0].lift); if (el[0].bubble) said.add(el[0].bubble) }
+  assert(lifted > ch * 0.5 && said.has("Hurra!"), "they cheer and jump")
+  assert(!el[0].act && el[0].lift === 0, "then carry on")
+  V.react(el, false, rnd); const dirs = new Set()
+  for (let k = 0; k < 60; k++) { V.stepElf(el[0], site, hs, 0.033, { cw, ch, random: rnd, speed: 9, world: V.newWorld(), S: null, site, houses: hs }, () => 79 * ch); dirs.add(el[0].dir) }
+  assert(dirs.size === 2 && el[0].pose === "bow", "shake heads at a failure")
+}
+// snowball fights and footprints
+{
+  const mk = (seed) => { let x = seed; return () => (x = (x * 16807) % 2147483647) / 2147483647 }
+  const W = 200, Hh = 80, row = 60, n = W * Hh
+  const S = { w: W, h: Hh, bases: [], isBase: new Uint8Array(n), depth: new Float32Array(n), grip: new Float32Array(n), ice: new Uint8Array(n), nbL: new Int32Array(n).fill(-1), nbR: new Int32Array(n).fill(-1), active: [], activeFlag: new Uint8Array(n) }
+  for (let c = 20; c <= 160; c++) { const i = row * W + c; S.isBase[i] = 1; S.bases.push(i); S.depth[i] = 3; S.active.push(i); S.activeFlag[i] = 1 }
+  const site = { row, c0: 20, c1: 160 }, hs = V.layout(site, 4, 7), pz = V.plaza(site, hs)
+  const total = () => S.bases.reduce((a, i) => a + S.depth[i], 0)
+  const cw = 4, ch = 4, gy = x => (row + 1) * ch - S.depth[row * W + Math.floor(x / cw)]
+  const rnd = mk(8), world = V.newWorld()
+  const A = V.newElf(site, hs, cw, ch, rnd, 0), Bf = V.newElf(site, hs, cw, ch, rnd, 1)
+  for (const e of [A, Bf]) { e.mode = "idle"; e.alpha = 1; e.cool = 0; e.t = 99 }
+  A.x = 60 * cw; Bf.x = 70 * cw
+  const before = total()
+  V.director([A, Bf], world, 0.033, { S, site, houses: hs, plaza: pz, deer: [], cfg: { snowballs: true }, cw, ch, random: () => 0, friends: ["x"], groundY: gy })
+  assert(A.act && A.act.kind === "snowball" && Bf.act && Bf.act.kind === "snowball", "a snowball fight starts")
+  let thrown = 0, puffs = 0
+  for (let k = 0; k < 1500 && (A.act || Bf.act); k++) {
+    const nb = world.snowballs.length
+    for (const e of [A, Bf]) V.stepElf(e, site, hs, 0.033, { cw, ch, random: rnd, speed: 9, world, S, site, houses: hs }, gy)
+    if (world.snowballs.length > nb) thrown++
+    for (const b of world.snowballs) { const at = V.snowballAt(b); assert(at.y <= Math.max(b.y0, b.y1) + 1e-6, "arcs up") }
+    V.stepSnowballs(world, 0.033, S, site, cw)
+    puffs += world.events.filter(e => e.type === "puff").length; world.events = []
+  }
+  assert(thrown >= 3, "several snowballs thrown (" + thrown + ")")
+  assert(puffs >= thrown, "each bursts")
+  assert(!A.act && !Bf.act, "the fight ends")
+  assert(Math.abs(total() - before) < 1e-3, "snow conserved")
+  const w2 = V.newWorld(), walker = { x: 100, y: 200, mode: "walk", id: 1, kind: "elf" }
+  for (let k = 0; k < 40; k++) { walker.x += 1; V.stepPrints(w2, 0.1, [walker], () => 2, 1.5) }
+  assert(w2.prints.length >= 10 && w2.prints.length <= 15, "prints every few px (" + w2.prints.length + ")")
+  V.stepPrints(w2, 0.1, [{ x: 500, y: 200, mode: "walk", id: 2, kind: "elf" }], () => 0.5, 1.5)
+  assert(w2.prints.length <= 15, "none on shallow snow")
+  assert(/^M/.test(V.printPaths(w2, 2.5)[0]))
+  V.stepPrints(w2, 95, [], () => 0, 1.5)
+  assert.strictEqual(w2.prints.length, 0, "they fill in")
+}
+// sledging off a cabin roof
+{
+  const mk = (seed) => { let x = seed; return () => (x = (x * 16807) % 2147483647) / 2147483647 }
+  const hs = V.layout(site, 4, 5), rnd = mk(6), world = V.newWorld()
+  const gy = () => 79 * ch
+  for (const side of [-1, 1]) {
+    const e = V.newElf(site, hs, cw, ch, rnd, 0); e.mode = "idle"; e.alpha = 1
+    V.startSledge(e, world, hs, 1, side, cw, ch, gy)
+    const g = V.geometry(hs[1], cw, ch)
+    const stages = []; let maxH = 0, landedX = 0, puffs = 0
+    for (let k = 0; k < 4000 && e.act; k++) {
+      V.stepElf(e, site, hs, 0.033, { cw, ch, random: rnd, speed: 9, world, S: null, site, houses: hs }, gy)
+      if (e.act && stages[stages.length - 1] !== e.act.stage) stages.push(e.act.stage)
+      if (e.act && e.act.stage === "slide") assert(Math.abs(e.y - V.roofY(g, e.x)) < 1e-6, "rides the roof")
+      if (e.act && e.act.stage === "landed" && !landedX) landedX = e.x
+      maxH = Math.max(maxH, gy() - e.y)
+      puffs += world.events.filter(x => x.type === "puff").length; world.events = []
+    }
+    assert.deepStrictEqual(stages, ["carry", "lean", "up", "roof", "sit", "slide", "fly", "landed", "fetch", "away"], "the whole run (" + stages + ")")
+    assert(maxH >= gy() - g.roof.apexY - 1, "reaches the ridge")
+    assert(side < 0 ? landedX < g.roof.leftX : landedX > g.roof.rightX, "flies off the eaves and lands beyond")
+    assert(puffs >= 2 && world.ladders.length === 0 && !e.sledgeOn && e.spin === 0, "lands in a puff, tidies up")
   }
 }
 console.log("ok")

@@ -19,7 +19,8 @@ Item {
   property string pose: ""       // up, feed, carry, pack, sweep, brace, bow, climb, tuck, lie, angel, kneel, skate, walking
   property string bubble: ""     // speech bubble text
   property bool skates: false
-  property string food: "carrot"   // what it holds out when feeding: carrot or fish
+  property string food: "carrot"
+  property bool sledgeOn: false   // sitting on a sledge   // what it holds out when feeding: carrot or fish
   readonly property bool walking: mode === "walk" || pose === "walking" || pose === "carry" || pose === "skate"
   readonly property bool lying: pose === "lie" || pose === "angel"
 
@@ -31,7 +32,7 @@ Item {
     Scale { origin.x: 0; xScale: elf.facing },
     Rotation {
       origin.x: 0
-      origin.y: elf.lying || elf.mode === "sing" ? 0 : -3 * elf.u
+      origin.y: elf.lying || elf.mode === "sing" || elf.sledgeOn ? 0 : -3 * elf.u
       angle: elf.spin + (elf.mode === "sing" ? Math.sin(elf.phase) * 6 : 0)
     }
   ]
@@ -42,6 +43,7 @@ Item {
     if (p === "up" || p === "brace") return -165 + (front ? 0 : 10)
     if (p === "feed") return front ? -85 : 15
     if (p === "look") return front ? -150 : 10   // hand shading the eyes
+    if (p === "sit") return front ? -40 : -20     // holding the sledge's rope
     if (p === "carry") return -75
     if (p === "pack") return -55 + s * 22 * (front ? 1 : -1)
     if (p === "sweep") return -35 + s * 30
@@ -81,6 +83,14 @@ Item {
 
   Arm { front: false }
 
+  // A wooden sledge: slats on curled runners.
+  Item {
+    visible: elf.sledgeOn
+    Rectangle { x: -1.6 * elf.u; y: -0.75 * elf.u; width: 3.4 * elf.u; height: 0.45 * elf.u; radius: 0.15 * elf.u; color: "#a0522d"; border.color: "#6e3a1a"; border.width: 0.5 }
+    Rectangle { x: -1.5 * elf.u; y: -0.25 * elf.u; width: 3.0 * elf.u; height: Math.max(0.8, 0.2 * elf.u); color: "#c0392b" }
+    Rectangle { x: 1.3 * elf.u; y: -0.75 * elf.u; width: 0.6 * elf.u; height: 0.7 * elf.u; radius: 0.3 * elf.u; color: "transparent"; border.color: "#c0392b"; border.width: Math.max(0.8, 0.2 * elf.u) }
+  }
+
   // Legs.
   Repeater {
     model: [0, Math.PI]
@@ -91,7 +101,8 @@ Item {
       x: -0.35 * elf.u + (modelData ? 0.4 * elf.u : 0) - width / 2
       y: -1.6 * elf.u
       transformOrigin: Item.Top
-      rotation: elf.pose === "kneel" ? (modelData ? -70 : 0)
+      rotation: elf.pose === "sit" ? -80
+        : elf.pose === "kneel" ? (modelData ? -70 : 0)
         : elf.pose === "tuck" ? -80
         : elf.pose === "angel" ? (modelData ? 1 : -1) * (15 + Math.sin(elf.phase) * 20)
         : elf.pose === "skate" ? Math.sin(elf.phase + modelData) * 35

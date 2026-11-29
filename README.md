@@ -65,6 +65,23 @@ Disabling or removing the plugin stops the overlay within a few seconds. The ove
   - `visit sleigh`, and `pretend "2026-12-24 21:30"` to preview a date and time (`pretend now` to stop)
   - `stats`, which reports per-window counts.
 
+## Elves that react to your commands
+
+The elves can cheer when a long command succeeds, and groan when one fails. They need a small hook in your shell. Nothing is installed automatically, so add the line for your shell yourself:
+
+```sh
+# bash (~/.bashrc)
+source ~/.config/omarchy/plugins/io.github.codepilots.terminal-snow/hooks/terminal-snow.bash
+# zsh (~/.zshrc)
+source ~/.config/omarchy/plugins/io.github.codepilots.terminal-snow/hooks/terminal-snow.zsh
+# fish (~/.config/fish/config.fish)
+source ~/.config/omarchy/plugins/io.github.codepilots.terminal-snow/hooks/terminal-snow.fish
+```
+
+- **What counts:** only commands that run for at least 3 seconds. Set `TERMINAL_SNOW_MIN_SECONDS` to change that.
+- **How it works:** the hook writes one line, the time, `ok` or `fail`, and the duration, to `$XDG_RUNTIME_DIR/terminal-snow-event`. Nothing else is recorded, and no extra process is started per command.
+- **To stop it:** turn off "Cheer commands" on the Village tab, or remove the line from your shell config.
+
 ## CPU
 
 Expect roughly 20–65% of one CPU core while it snows, less while you're typing (the window you type in stops snowing). It depends on how many windows, trees and animals you have. The Animation rate setting (Snow tab) trades smoothness of the elves and animals for CPU. Turn down the tree count, animals or flake size on a slow machine. The overlay runs in its own process with a 900 MB memory limit, so it can't stall the bar.

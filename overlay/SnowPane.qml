@@ -581,6 +581,7 @@ Item {
       for (var k = 0; k < pane.elves.length; k++)
         Village.stepElf(pane.elves[k], site, pane.houses, dt, params, pane.villageGround)
       Village.stepWorld(pane.world, dt, 8 * 60)
+      Village.stepSnowballs(pane.world, dt, S, site, pane.cellW)
       var ev = pane.world.events
       for (var q = 0; q < ev.length; q++) {
         if (ev[q].type === "puff") spray.burst(2, ev[q].x, ev[q].y)
@@ -589,7 +590,7 @@ Item {
       }
       pane.world.events = []
       if (ev.length) pane.driftDirty = true
-      pane.worldCounts = [pane.world.snowmen.length, pane.world.angels.length, pane.world.ladders.length]
+      pane.worldCounts = [pane.world.snowmen.length, pane.world.angels.length, pane.world.ladders.length, pane.world.snowballs.length]
       // The music starts once the choir is (nearly) assembled, or after 12 s.
       if (pane.carolling && !pane.carolSinging && (Village.carolReady(pane.elves) || Date.now() - pane.carolStart > 12000)) {
         pane.carolSinging = true
@@ -710,7 +711,56 @@ Item {
     pane.dropOrphans(orphans)
     pane.rebuildDriftPath()
   }
-  property var worldCounts: [0, 0, 0]
+  property var worldCounts: [0, 0, 0, 0]
+  // Snowballs in flight.
+  Repeater {
+    model: pane.villageOn ? pane.worldCounts[3] : 0
+    delegate: Rectangle {
+      required property int index
+      readonly property int tick: pane.elfTick
+      readonly property var at: (tick, pane.world.snowballs[index] ? Village.snowballAt(pane.world.snowballs[index]) : null)
+      z: 2.6
+      width: Math.max(2, pane.cellW * 0.6); height: width; radius: width / 2
+      x: at ? at.x - width / 2 : -100; y: at ? at.y - height / 2 : -100
+      color: "#ffffff"; border.color: "#c9d6e3"; border.width: 0.5
+    }
+  }
+
+  // ---- footprints ------------------------------------------------------------------
+  // Elves and animals walking through deep snow leave prints that fill in.
+  property var printPath: ["", "", ""]
+  Timer {
+    interval: 400
+    repeat: true
+    running: pane.cfg.footprints && pane.settling && pane.running && pane.drift !== null
+    onTriggered: {
+      var S = pane.drift, cw = pane.cellW, ch = pane.cellH, walkers = []
+      function add(list, kind) { for (var i = 0; i < list.length; i++) { var a = list[i]; if (a && a.alpha > 0.5 && a.y > 0 && !(a.lift > 0)) walkers.push({ x: a.x, y: a.y, mode: a.mode === "walk" || a.pose === "walking" ? "walk" : a.mode, id: a.id, kind: kind }) } }
+      if (pane.villageOn) add(pane.elves, "elf")
+      if (pane.faunaOn) add(pane.deer, "deer")
+      add(wildlife.foxes, "fox"); add(wildlife.penguins, "penguin"); add(wildlife.explorers, "elf")
+      // Depth of the snow under a walker's feet (its column, near its feet).
+      var depthUnder = function(x, a) {
+        var c = Math.floor(x / cw), r = Math.floor(a.y / ch)
+        if (c < 0 || c >= S.w) return 0
+        for (var dr = -1; dr <= 2; dr++) { var rr = r + dr; if (rr >= 0 && rr < S.h && S.isBase[rr * S.w + c]) return S.depth[rr * S.w + c] }
+        return 0
+      }
+      Village.stepPrints(pane.world, interval / 1000, walkers, depthUnder, ch * 0.35)
+      pane.printPath = Village.printPaths(pane.world, cw * 0.62)
+    }
+  }
+  Repeater {
+    model: pane.cfg.footprints && pane.settling ? 3 : 0
+    delegate: Shape {
+      required property int index
+      anchors.fill: parent
+      z: 1.2
+      opacity: [0.5, 0.32, 0.16][index]
+      asynchronous: true
+      ShapePath { fillColor: "#7f93ad"; strokeColor: "transparent"; PathSvg { path: pane.printPath[index] } }
+    }
+  }
   readonly property var friends: Village.friendList(pane.cfg.elfFriends)
 
   // Snow angels pressed into the ground, fading as snow covers them.
@@ -824,10 +874,14 @@ Item {
       if (S) for (var k = 0; k < S.bases.length; k++) if (S.icicle[S.bases[k]] > 0.6) ic++
       pane.snow.statsOut.push({ window: pane.stableId, w: Math.round(pane.width), h: Math.round(pane.height), ledgeCells: S ? S.bases.length : 0,
         snowyCells: S ? S.active.length : 0, focused: pane.focused, busy: pane.busy, opacity: Math.round(pane.opacity * 100) / 100, icePools: S ? S.pools.length : 0, icicles: ic, lineCells: pane.lineCells,
-        village: pane.villageOn ? pane.houses.length : 0, elves: pane.elves.length, snowmen: pane.world.snowmen.length,
+        village: pane.villageOn ? pane.houses.length : 0, elves: pane.elves.length, elfActs: pane.elves.map(function(e) { return e.act ? e.act.kind : e.mode }), snowmen: pane.world.snowmen.length,
         trees: pane.trees.length, reindeer: pane.faunaOn ? pane.deer.length : 0,
         explorers: wildlife.explorers.map(function(a) { return { col: a.i % S.w, row: Math.floor(a.i / S.w), mode: a.mode, home: a.returning, ladder: !!a.lad, skates: !!a.skates, goal: a.goal, fed: a.fed || 0 } }),
         villageRow: pane.villageSite ? pane.villageSite.row : -1, foxes: wildlife.foxes.length, owls: wildlife.owls.length, penguins: wildlife.penguins.length, seals: wildlife.seals.length, santa: !!wildlife.santa })
+    }
+    function onTerminalEvent(ok) {
+      if (!pane.villageOn) return
+      Village.react(pane.elves, ok, Math.random)
     }
     function onElfRequest(kind) {
       if (!pane.villageOn || pane.snow.elfReply === "ok") return
@@ -894,7 +948,8 @@ Item {
       pose: (tick, e ? e.pose || "" : "")
       bubble: (tick, e ? e.bubble || "" : "")
       skates: (tick, e ? !!e.skates : false)
-      z: (tick, e && e.lift > 0 ? 2.5 : 2)
+      sledgeOn: (tick, e ? !!e.sledgeOn : false)
+      z: (tick, e && (e.lift > 0 || e.sledgeOn) ? 2.5 : 2)
     }
   }
 

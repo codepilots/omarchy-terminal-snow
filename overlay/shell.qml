@@ -136,6 +136,29 @@ ShellRoot {
   // thread spinning on a closed socket (~90% CPU).
   Process { id: soundProc }
 
+  // ---- reacting to the terminal -------------------------------------------------
+  // The shell hooks (hooks/terminal-snow.*) write "<time> ok|fail <seconds>"
+  // here when a long command finishes; the elves in the focused window cheer
+  // or groan.
+  signal terminalEvent(bool ok)
+  property string lastEvent: ""
+  FileView {
+    path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/terminal-snow-event"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: {
+      var line = text().trim().slice(0, 100)
+      if (line === "" || line === root.lastEvent || !root.config.terminalReactions) { root.lastEvent = line; return }
+      var first = root.lastEvent === "" && root.eventSeen === false
+      root.lastEvent = line; root.eventSeen = true
+      if (first) return // an old event from before the overlay started
+      var parts = line.split(" ")
+      if (parts[1] === "ok" || parts[1] === "fail") root.terminalEvent(parts[1] === "ok")
+    }
+  }
+  property bool eventSeen: false
+
   // ---- carols ------------------------------------------------------------------
   // One carol at a time across every window. A village pane claims the
   // choir (`carolBusy`), gathers its elves, then asks for the music; when the
