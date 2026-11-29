@@ -351,10 +351,58 @@ function atHome(s, a, home) {
   return Math.abs(r - home.row) <= 1 && c >= home.c0 && c <= home.c1
 }
 
+// A ledge straight above cell i that's too high to jump to (more than
+// `reach` rows, up to 40), as a walkable cell, or -1. `want` (optional)
+// filters candidate rows.
+function ladderUp(F, s, i, reach, want) {
+  var col = i % s.w, row = Math.floor(i / s.w)
+  for (var up = Math.max(3, reach + 1); up <= 40; up++) {
+    var r = row - up
+    if (r < 0) break
+    for (var dc = 0; dc <= 1; dc++) for (var sg = -1; sg <= 1; sg += 2) {
+      var c = col + sg * dc
+      if (c < 0 || c >= s.w) continue
+      var j = r * s.w + c
+      if (F.walkable(s, j) && (s.nbL[j] >= 0 || s.nbR[j] >= 0) && (!want || want(r))) return j
+    }
+  }
+  return -1
+}
+
+// Explorer ladder: fetch it (lean it against the ledge), climb, step off at
+// the top, and the ladder fades away. a.lad = { x, top, bottom, shown, stage, target }.
+function stepLadder(F, s, a, dt, p, events) {
+  var L = a.lad, ch = p.ch
+  L.t = (L.t || 0) + dt
+  if (L.stage === "lean") {
+    a.pose = "up"; L.shown = Math.min(1, L.t / 0.8)
+    if (L.t >= 0.8) { L.stage = "up"; L.t = 0 }
+  } else if (L.stage === "up") {
+    a.pose = "climb"; a.phase += dt * 6
+    a.y = Math.max(L.top, L.bottom - L.t * ch * 3)
+    if (a.y <= L.top) {
+      a.i = L.target; a.x = (F.colOf(s, a.i) + 0.5) * p.cw; a.y = F.surfaceY(s, a.i, ch)
+      L.stage = "away"; L.t = 0; a.mode = "walk"; a.pose = ""
+      events.push({ type: "climbed", x: a.x, y: a.y })
+    }
+    return
+  }
+  if (L.stage === "away") { L.shown = Math.max(0, 1 - L.t / 0.8); if (L.shown <= 0) a.lad = null }
+}
+
 function stepExplorer(F, s, a, dt, p, events, home) {
   var random = p.random, cw = p.cw, ch = p.ch
   if (a.mode === "inside") { a.alpha = Math.max(0, a.alpha - dt * 3); if (a.alpha <= 0) a.gone = true; return }
   a.alpha = Math.min(1, a.alpha + dt * 2)
+  if (a.lad && a.lad.stage !== "away") { stepLadder(F, s, a, dt, p, events); return }
+  if (a.lad) stepLadder(F, s, a, dt, p, events) // ladder fading behind it
+  if (a.mode === "skates") {
+    // Kneeling at the edge of the ice to put skates on or take them off.
+    a.t -= dt; a.pose = "kneel"
+    if (a.t <= 0) { a.skates = !a.skates; a.mode = "walk"; a.pose = "" }
+    a.y = F.surfaceY(s, a.i, ch)
+    return
+  }
   a.explore -= dt
   if (!a.returning && a.explore <= 0) { a.returning = true; a.homeFor = 0 }
   if (a.returning) {
@@ -375,6 +423,11 @@ function stepExplorer(F, s, a, dt, p, events, home) {
         var hop = F.findJump(s, a.i, a.dir, random, true, p.jumpUp)
         if (hop < 0) hop = F.findJump(s, a.i, -a.dir, random, true, p.jumpUp)
         if (hop >= 0 && Math.abs(Math.floor(hop / s.w) - home.row) < Math.abs(row - home.row)) { F.startJump(s, a, hop, cw, ch); a.pose = "up"; return }
+        // Home is higher up than a jump: get the ladder out.
+        if (p.ladders && row > home.row && !a.skates) {
+          var up = ladderUp(F, s, a.i, p.jumpUp || 6, function(r) { return r >= home.row - 1 })
+          if (up >= 0) { startLadder(F, s, a, up, p); return }
+        }
       }
     }
     // Lost for too long: give up and pop home.
@@ -396,12 +449,33 @@ function stepExplorer(F, s, a, dt, p, events, home) {
     }
   }
   if (a.cool > 0) a.cool -= dt
+  // Now and then, a ledge high above that's out of jumping reach: ladder.
+  if (p.ladders && !a.returning && a.mode === "walk" && !a.skates && (a.ladCool || 0) <= 0 && random() < dt * 0.15) {
+    a.ladCool = 6
+    var hi = ladderUp(F, s, a.i, p.jumpUp || 6)
+    if (hi >= 0) { startLadder(F, s, a, hi, p); a.ladCool = 40; return }
+  }
+  if (a.ladCool > 0) a.ladCool -= dt
+  // Ice ahead: skates on at the edge; off the ice, skates off.
+  if (a.mode === "walk" && s.ice) {
+    var nx = a.dir > 0 ? s.nbR[a.i] : s.nbL[a.i]
+    var under = s.ice[a.i] === 1, ahead = nx >= 0 && s.ice[nx] === 1
+    if (p.skating && !a.skates && ahead && !under) { a.mode = "skates"; a.t = 0.9; return }
+    if (a.skates && !under && !ahead) { a.mode = "skates"; a.t = 0.9; return }
+  }
   // Explorers keep going the way they're heading; only the end of a ledge
   // with nowhere to jump turns them round.
   if (!a.returning && (a.mode === "walk" || a.mode === "idle")) a.dir = a.heading
   var before = a.mode
-  walkBasic(F, s, a, dt, p, events, p.speed * 0.75)
+  walkBasic(F, s, a, dt, p, events, p.speed * 0.75 * (a.skates ? 1.8 : 1))
   if (!a.returning && before === "walk" && a.mode === "idle" && a.dir !== a.heading) a.heading = a.dir
   if (!a.returning && a.mode === "idle") a.t = Math.min(a.t, 0.6)
-  a.pose = a.mode === "jump" ? "up" : a.mode === "fall" ? "tuck" : ""
+  if (a.skates && a.mode === "walk") a.phase -= dt * 0.75 * p.speed * 0.25 // long glides, not quick steps
+  a.pose = a.mode === "jump" ? "up" : a.mode === "fall" ? "tuck" : a.skates && a.mode === "walk" ? "skate" : ""
+}
+
+function startLadder(F, s, a, target, p) {
+  var x = (F.colOf(s, target) + 0.5) * p.cw
+  a.x = x; a.dir = 1; a.mode = "ladder"
+  a.lad = { x: x, top: F.surfaceY(s, target, p.ch), bottom: a.y, shown: 0, stage: "lean", t: 0, target: target }
 }

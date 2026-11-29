@@ -3,7 +3,7 @@ const fs = require("fs"), path = require("path"), assert = require("assert")
 const load = (f, names) => new Function(fs.readFileSync(path.join(__dirname, "..", "overlay", f), "utf8").replace(/^\.pragma library\s*/, "") + "; return {" + names + "}")()
 const D = load("Drift.js", "rebuild, deposit, step, tickIce")
 const F = load("Fauna.js", "walkable, rowOf, colOf, surfaceY, findJump, startJump, spawnCell")
-const Wl = load("Wildlife.js", "newWalker, stepFox, stepPenguin, stepSanta, santaSpot, holes, stepSeal, perches, newOwl, stepOwl, newExplorer, stepExplorer")
+const Wl = load("Wildlife.js", "newWalker, stepFox, stepPenguin, stepSanta, santaSpot, holes, stepSeal, perches, newOwl, stepOwl, newExplorer, stepExplorer, ladderUp")
 const mk = (seed) => { let x = seed; return () => (x = (x * 16807) % 2147483647) / 2147483647 }
 function flat(w, h, rows) {
   const bases = [], nbL = [], nbR = []
@@ -117,5 +117,42 @@ const P = (random) => ({ cw, ch, random, speed: 12, width: W * cw, height: H * c
   }
   assert(travelled >= 15, "most visit other ledges (" + travelled + "/20)")
   assert(walkedHome >= 12, "most find their own way home (" + walkedHome + "/20)")
+}
+// explorers climb ladders to ledges too high to jump to, and skate on ice
+{
+  const s = D.rebuild(null, flat(W, H, [[80, 20, 120], [60, 60, 110]])) // 20 rows up: out of jump reach
+  assert.strictEqual(Wl.ladderUp(F, s, 80 * W + 70, 6), 60 * W + 70, "finds the ledge above")
+  assert.strictEqual(Wl.ladderUp(F, s, 80 * W + 30, 6), -1, "nothing above")
+  const home = { row: 80, c0: 20, c1: 40, doors: [30 * cw] }
+  let climbed = 0
+  for (let seed = 1; seed <= 10; seed++) {
+    const rnd = mk(seed), a = Wl.newExplorer(F, s, home, cw, ch, rnd, 1)
+    a.heading = 1; a.dir = 1; a.explore = 200
+    const ev = []; let laddered = false, topSeen = Infinity
+    for (let k = 0; k < 6000 && !a.gone; k++) {
+      Wl.stepExplorer(F, s, a, 0.033, { ...P(rnd), others: [], ladders: true, skating: true }, ev, home)
+      if (a.lad) { laddered = true; assert(a.lad.shown >= 0 && a.lad.shown <= 1); topSeen = Math.min(topSeen, a.y) }
+      if (Math.floor(a.i / W) === 60) break
+    }
+    if (laddered && Math.floor(a.i / W) === 60 && ev.some(e => e.type === "climbed")) climbed++
+  }
+  assert(climbed >= 6, "climb up by ladder (" + climbed + "/10)")
+  // ladders off: never
+  { const rnd = mk(3), a = Wl.newExplorer(F, s, home, cw, ch, rnd, 1); a.heading = 1; a.explore = 200
+    for (let k = 0; k < 4000; k++) { Wl.stepExplorer(F, s, a, 0.033, { ...P(rnd), others: [], ladders: false }, [], home); assert(!a.lad, "no ladders when off") } }
+  // skating: ice at cols 60-80 on the village row
+  const s2 = D.rebuild(null, flat(W, H, [[80, 20, 150]]))
+  for (let c = 60; c <= 80; c++) s2.ice[80 * W + c] = 1
+  const rnd = mk(5), a = Wl.newExplorer(F, s2, home, cw, ch, rnd, 1)
+  a.heading = 1; a.dir = 1; a.explore = 200
+  let kneels = 0, last = "", onIceSkating = true, crossed = false
+  for (let k = 0; k < 6000 && a.i % W < 100; k++) {
+    Wl.stepExplorer(F, s2, a, 0.033, { ...P(rnd), others: [], ladders: false, skating: true }, [], home)
+    if (a.mode === "skates" && last !== "skates") kneels++
+    if (s2.ice[a.i] && a.mode === "walk" && !a.skates) onIceSkating = false
+    if (a.i % W > 80) crossed = true
+    last = a.mode
+  }
+  assert(crossed && kneels >= 2 && onIceSkating && !a.skates, "skates on for the ice and off after (" + kneels + ")")
 }
 console.log("ok")

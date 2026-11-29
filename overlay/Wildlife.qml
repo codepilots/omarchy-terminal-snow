@@ -161,7 +161,8 @@ Item {
         var near = [wild.pane.faunaOn ? wild.pane.deer : [], wild.foxes, wild.penguins]
         for (var n1 = 0; n1 < near.length; n1++) for (var n2 = 0; n2 < near[n1].length; n2++) seen.push({ x: near[n1][n2].x, y: near[n1][n2].y || 0, kind: near[n1][n2].kind || "" })
         if (wild.santa) seen.push({ x: wild.santa.x, y: wild.santa.y, kind: "santa" })
-        var px = Object.assign({}, p, { others: seen })
+        // Elves jump about one line of text, whatever the reindeer can do.
+        var px = Object.assign({}, p, { others: seen, ladders: wild.cfg.ladders, skating: wild.cfg.skating, jumpUp: Math.round(wild.pane.lineCells + 1) })
         var gone = false
         for (var xk = 0; xk < wild.explorers.length; xk++) {
           if (!hm) { wild.explorers[xk].gone = true; gone = true; continue }
@@ -256,7 +257,36 @@ Item {
       facing: (t, a ? a.dir : 1); phase: (t, a ? a.phase : 0); opacity: (t, a ? a.alpha : 0)
       mode: (t, a ? (a.mode === "walk" ? "walk" : "idle") : "idle")
       pose: (t, a ? a.pose || "" : "")
+      skates: (t, a ? !!a.skates : false)
+      z: 0.2
       hat: a ? a.hat : "#c0392b"
+    }
+  }
+  // Explorers' ladders.
+  Repeater {
+    model: wild.live ? wild.explorers.length : 0
+    delegate: Item {
+      required property int index
+      readonly property int t: wild.tick
+      readonly property var lad: (t, wild.explorers[index] && wild.explorers[index].lad ? wild.explorers[index].lad : null)
+      readonly property real rungs: lad ? Math.max(2, Math.floor((lad.bottom - lad.top) / (wild.pane.cellH * 1.2))) : 0
+      visible: lad !== null
+      z: 0.1
+      x: (t, lad ? lad.x - wild.pane.cellW * 0.9 : 0)
+      y: (t, lad ? lad.top - wild.pane.cellH * 0.4 : 0)
+      width: wild.pane.cellW * 1.8
+      height: lad ? lad.bottom - lad.top + wild.pane.cellH * 0.4 : 0
+      opacity: (t, lad ? lad.shown : 0)
+      Rectangle { width: Math.max(1, wild.pane.cellW * 0.28); height: parent.height; color: "#8e5b2e" }
+      Rectangle { x: parent.width - width; width: Math.max(1, wild.pane.cellW * 0.28); height: parent.height; color: "#8e5b2e" }
+      Repeater {
+        model: parent.rungs
+        delegate: Rectangle {
+          required property int index
+          y: parent.height * (index + 0.5) / parent.rungs
+          width: parent.width; height: Math.max(1, wild.pane.cellW * 0.22); color: "#a0693a"
+        }
+      }
     }
   }
   Santa {
