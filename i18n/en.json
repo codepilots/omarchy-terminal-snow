@@ -137,5 +137,7 @@
   "panel.snowballs": "Snowballs",
   "panel.sledging": "Sledging",
   "panel.footprints": "Footprints",
-  "panel.terminalReactions": "Cheer commands"
+  "panel.terminalReactions": "Cheer commands",
+  "panel.refreshRate": "Refresh rate (fps)",
+  "refresh.display": "Display"
 }

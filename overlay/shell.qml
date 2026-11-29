@@ -352,15 +352,39 @@ ShellRoot {
 
         ListModel { id: paneModel }
 
-        Repeater {
-          model: paneModel
-          delegate: SnowPane {
-            snow: root
-            running: win.visible
-            monitorScale: win.monitorScale
-            monitorX: win.monitor && win.monitor.lastIpcObject ? (Number(win.monitor.lastIpcObject.x) || 0) : 0
-            monitorY: win.monitor && win.monitor.lastIpcObject ? (Number(win.monitor.lastIpcObject.y) || 0) : 0
+        Item {
+          id: scene
+          anchors.fill: parent
+          Repeater {
+            model: paneModel
+            delegate: SnowPane {
+              snow: root
+              running: win.visible
+              monitorScale: win.monitorScale
+              monitorX: win.monitor && win.monitor.lastIpcObject ? (Number(win.monitor.lastIpcObject.x) || 0) : 0
+              monitorY: win.monitor && win.monitor.lastIpcObject ? (Number(win.monitor.lastIpcObject.y) || 0) : 0
+            }
           }
+        }
+
+        // Refresh-rate cap. Qt Quick draws on every display frame and has no
+        // frame cap of its own, so when refreshRate is set the whole scene is
+        // drawn offscreen at that rate and the window just shows the snapshot.
+        readonly property int cap: root.config.refreshRate
+        ShaderEffectSource {
+          id: shot
+          anchors.fill: parent
+          visible: win.cap > 0
+          sourceItem: win.cap > 0 ? scene : null
+          hideSource: win.cap > 0
+          live: false
+        }
+        Timer {
+          interval: Math.max(1, Math.round(1000 / Math.max(1, win.cap)))
+          repeat: true
+          running: win.cap > 0 && win.visible
+          triggeredOnStart: true
+          onTriggered: shot.scheduleUpdate()
         }
       }
     }

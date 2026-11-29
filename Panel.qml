@@ -69,7 +69,7 @@ Panel {
     "blower", "blowerRadius", "blowerStrength", "thud", "thudVolume", "avalanches", "trees", "treeStyle", "treeCount", "treeSize", "treeLights",
     "reindeer", "reindeerCount", "reindeerSize", "rudolph", "mossCount",
     "village", "villageHouses", "elves", "villageSmoke", "carols", "carolMinutes", "carolVolume",
-    "steadySeconds", "reindeerJump", "reindeerSounds", "ice", "iceMinutes", "icicles", "iciclesTop", "icicleLength", "fairyLights", "lightsDistance", "explorers", "terminalReactions", "snowballs", "sledging", "footprints", "weather", "dayNight", "latitude", "christmas", "snowFullscreen", "whileTyping", "animationRate", "elfChat", "elfFriends", "elfGym", "snowmen", "snowAngels", "sweeping", "feedReindeer", "ladders", "skating", "santa", "santaMinutes", "foxes", "foxCount", "owls", "owlCount", "penguins", "penguinCount", "penguinHats", "seals", "animalVolume"]
+    "steadySeconds", "reindeerJump", "reindeerSounds", "ice", "iceMinutes", "icicles", "iciclesTop", "icicleLength", "fairyLights", "lightsDistance", "explorers", "terminalReactions", "snowballs", "sledging", "footprints", "weather", "dayNight", "latitude", "christmas", "snowFullscreen", "whileTyping", "animationRate", "refreshRate", "elfChat", "elfFriends", "elfGym", "snowmen", "snowAngels", "sweeping", "feedReindeer", "ladders", "skating", "santa", "santaMinutes", "foxes", "foxCount", "owls", "owlCount", "penguins", "penguinCount", "penguinHats", "seals", "animalVolume"]
   ShellIpc {
     target: "io.github.codepilots.terminal-snow-config"
     function set(key: string, value: string): string {
@@ -367,6 +367,10 @@ Panel {
             }
             SwitchRow { label: strings.t("panel.snowFullscreen"); key: "snowFullscreen"; checked: root.cfg.snowFullscreen }
             SliderRow { label: strings.t("panel.animationRate"); key: "animationRate"; unit: strings.t("unit.perSecond"); minimum: 10; maximum: 30; step: 5; value: root.cfg.animationRate }
+            ChoiceRow {
+              label: strings.t("panel.refreshRate"); key: "refreshRate"; value: String(root.cfg.refreshRate)
+              options: [{ value: "0", label: strings.t("refresh.display") }, { value: "60", label: "60" }, { value: "30", label: "30" }, { value: "20", label: "20" }]
+            }
           }
 
           // ---- Drifts: settling

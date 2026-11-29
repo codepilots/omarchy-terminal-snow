@@ -86,6 +86,9 @@ source ~/.config/omarchy/plugins/io.github.codepilots.terminal-snow/hooks/termin
 
 Expect roughly 20–65% of one CPU core while it snows, less while you're typing (the window you type in stops snowing). It depends on how many windows, trees and animals you have. The Animation rate setting (Snow tab) trades smoothness of the elves and animals for CPU. Turn down the tree count, animals or flake size on a slow machine. The overlay runs in its own process with a 900 MB memory limit, so it can't stall the bar.
 
+**Refresh rate** (Extras tab) caps how often the whole overlay redraws: Display, 60, 30 or 20 fps. Qt Quick has no frame cap of its own, so a capped overlay draws offscreen at that rate and the window shows the latest snapshot. Measured on a 4K laptop screen with one busy terminal, the overlay used about 55% CPU at Display, 49% at 30 and 43% at 20. Lower rates look a little choppier.
+
+
 ## Layout
 
 | Path | What |

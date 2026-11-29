@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.codepilots.terminal-snow",
   "name": "Terminal Snow",
-  "version": "0.23.0",
+  "version": "0.23.1",
   "author": "Autumn Thomson",
   "license": "MIT",
   "description": "Snow that falls on your terminals and settles on the text: drifts, ice and icicles, plus optional trees, fairy lights, reindeer, an elf village, arctic foxes, owls, penguins, seals and visits from Santa. A click-through overlay.",
@@ -109,7 +109,8 @@
       "terminalReactions": true,
       "snowballs": true,
       "sledging": true,
-      "footprints": true
+      "footprints": true,
+      "refreshRate": "0"
     },
     "schema": [
       {
@@ -662,6 +663,21 @@
         "step": 5,
         "defaultValue": 20,
         "description": "How often elves and animals move. Lower uses less CPU; falling snow always runs at the display's rate."
+      },
+      {
+        "key": "refreshRate",
+        "type": "enum",
+        "options": [
+          "0",
+          "60",
+          "45",
+          "30",
+          "24",
+          "20"
+        ],
+        "label": "Refresh rate",
+        "defaultValue": "0",
+        "description": "Frames per second for the whole overlay. 0 matches the display. Lower values use less GPU and CPU but look choppier."
       },
       {
         "key": "weather",

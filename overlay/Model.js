@@ -169,6 +169,8 @@ function buildConfig(s, themeRgb) {
     villageSmoke: s.villageSmoke !== false,
     snowFullscreen: s.snowFullscreen === true,
     animationRate: clampInt(s.animationRate, 10, 30, 20),
+    // 0 = draw on every display frame; otherwise frames per second.
+    refreshRate: [0, 60, 45, 30, 24, 20].indexOf(Number(s.refreshRate)) >= 0 ? Number(s.refreshRate) : 0,
     weather: s.weather === "changing" ? "changing" : "fixed",
     dayNight: ["auto", "day", "night"].indexOf(s.dayNight) >= 0 ? s.dayNight : "auto",
     latitude: clampInt(s.latitude, -66, 66, 52),
