@@ -69,7 +69,7 @@ Panel {
     "settleSeconds", "settleOnBottom", "driftHeight", "windDirection", "windStrength", "gusts",
     "blower", "blowerRadius", "blowerStrength", "thud", "thudVolume", "avalanches", "trees", "treeStyle", "treeCount", "treeSize", "treeLights",
     "reindeer", "reindeerCount", "reindeerSize", "rudolph", "mossCount",
-    "village", "villageHouses", "elves", "villageSmoke", "carols", "carolMinutes", "carolVolume", "album",
+    "village", "villageHouses", "elves", "villageSmoke", "carols", "carolMinutes", "carolVolume", "album", "albumVolume",
     "steadySeconds", "reindeerJump", "reindeerSounds", "ice", "iceMinutes", "icicles", "iciclesTop", "icicleLength", "fairyLights", "lightsDistance", "explorers", "terminalReactions", "snowballs", "sledging", "footprints", "weather", "dayNight", "latitude", "christmas", "snowFullscreen", "whileTyping", "animationRate", "refreshRate", "elfChat", "elfFriends", "elfGym", "snowmen", "snowAngels", "sweeping", "feedReindeer", "ladders", "skating", "santa", "santaMinutes", "foxes", "foxCount", "owls", "owlCount", "penguins", "penguinCount", "penguinHats", "seals", "animalVolume"]
   ShellIpc {
     target: "io.github.codepilots.terminal-snow-config"
@@ -87,7 +87,7 @@ Panel {
         inset: panel.verticalContentInset, total: panel.loadedContentHeight, pages: root.pageH })
     }
     function page(name: string): string {
-      if (["snow", "drifts", "extras", "village", "animals", "windows"].indexOf(name) < 0) return "pages: snow drifts extras village animals windows"
+      if (["snow", "drifts", "extras", "village", "album", "animals", "windows"].indexOf(name) < 0) return "pages: snow drifts extras village album animals windows"
       root.page = name
       root.open()
       return "ok"
@@ -95,6 +95,10 @@ Panel {
   }
 
   // ---- the village album (downloaded on request, see album/get-album.sh) ----
+  readonly property color fg: root.bar ? root.bar.foreground : Commons.Color.foreground
+  readonly property bool albumOn: !!root.service && root.service.albumActive
+  readonly property string albumArt: root.albumOn && root.service.albumPos >= 0 && root.service.albumPos < root.service.albumList.length
+    ? root.service.albumList[root.service.albumPos].art : ""
   readonly property string albumScript: String(Qt.resolvedUrl("album/get-album.sh")).replace(/^file:\/\//, "")
   property bool albumReady: false
   property bool albumBusy: false
@@ -341,11 +345,13 @@ Panel {
               { value: "drifts", label: strings.t("tab.drifts") },
               { value: "extras", label: strings.t("tab.extras") },
               { value: "village", label: strings.t("tab.village") },
+              { value: "album", label: strings.t("tab.album") },
               { value: "animals", label: strings.t("tab.animals") },
               { value: "windows", label: strings.t("tab.windows") }
             ]
             value: root.page
             foreground: root.bar ? root.bar.foreground : Commons.Color.foreground
+            fontSize: Style.font.caption
             focusable: false
             onChanged: function(v) { root.page = v }
           }
@@ -598,56 +604,27 @@ Panel {
               spacing: Style.space(12)
               SwitchRow { label: strings.t("panel.carolsOn"); key: "carols"; checked: root.cfg.carols }
               SliderRow { visible: root.cfg.carols; label: strings.t("panel.carolMinutes"); key: "carolMinutes"; unit: " min"; minimum: 2; maximum: 60; step: 1; value: root.cfg.carolMinutes }
-              SliderRow { visible: root.cfg.carols || root.cfg.album; label: strings.t("panel.carolVolume"); key: "carolVolume"; unit: "%"; minimum: 0; maximum: 100; step: 5; value: root.cfg.carolVolume }
+              SliderRow { visible: root.cfg.carols; label: strings.t("panel.carolVolume"); key: "carolVolume"; unit: "%"; minimum: 0; maximum: 100; step: 5; value: root.cfg.carolVolume }
             }
+          }
+
+          // ---- Album: the elves' album, played in mpv
+          Column {
+            visible: root.page === "album"
+            onImplicitHeightChanged: root.pageH["album"] = implicitHeight
+            Component.onCompleted: root.pageH["album"] = implicitHeight
+            width: parent.width
+            spacing: Style.space(12)
 
             Header { text: strings.t("panel.album") }
+
+            // Not downloaded yet: what it is, and the download button.
             Column {
+              visible: !root.albumReady
               width: parent.width
               spacing: Style.space(10)
+              Hint { width: parent.width; text: strings.t("panel.albumGetHint") }
               Item {
-                visible: root.albumReady
-                width: parent.width
-                implicitHeight: albumCover.height
-                Image {
-                  id: albumCover
-                  width: Style.space(96); height: width
-                  source: root.albumReady ? "file://" + root.albumDir + "/cover.jpg" : ""
-                  sourceSize.width: 256; sourceSize.height: 256
-                  fillMode: Image.PreserveAspectCrop
-                  asynchronous: true
-                }
-                Column {
-                  anchors.left: albumCover.right; anchors.leftMargin: Style.space(12); anchors.right: parent.right
-                  anchors.verticalCenter: albumCover.verticalCenter
-                  spacing: Style.space(4)
-                  Label { width: parent.width; text: strings.t("panel.albumTitle"); font.bold: true; wrapMode: Text.WordWrap; elide: Text.ElideNone }
-                  Hint { width: parent.width; text: strings.t("panel.albumByline") }
-                  Row {
-                    spacing: Style.space(6)
-                    PanelActionButton {
-                      iconText: "\uf02d" // Font Awesome book: liner notes
-                      tooltipText: strings.t("panel.albumNotes")
-                      foreground: root.bar ? root.bar.foreground : Commons.Color.foreground
-                      fontFamily: root.bar ? root.bar.fontFamily : Style.font.family
-                      onClicked: Quickshell.execDetached(["xdg-open", "file://" + root.albumDir + "/booklet.html"])
-                    }
-                    PanelActionButton {
-                      iconText: "\uf07c" // Font Awesome folder-open: the album folder
-                      tooltipText: strings.t("panel.albumFolder")
-                      foreground: root.bar ? root.bar.foreground : Commons.Color.foreground
-                      fontFamily: root.bar ? root.bar.fontFamily : Style.font.family
-                      onClicked: Quickshell.execDetached(["xdg-open", root.albumDir])
-                    }
-                  }
-                }
-              }
-              Hint { width: parent.width; text: strings.t(root.albumReady ? "panel.albumHint" : "panel.albumGetHint") }
-              SwitchRow { visible: root.albumReady; label: strings.t("panel.albumOn"); key: "album"; checked: root.cfg.album }
-              // The carol volume slider lives with the village; without a village, show it here.
-              SliderRow { visible: root.albumReady && root.cfg.album && !(root.cfg.village && root.cfg.settle !== "off"); label: strings.t("panel.carolVolume"); key: "carolVolume"; unit: "%"; minimum: 0; maximum: 100; step: 5; value: root.cfg.carolVolume }
-              Item {
-                visible: !root.albumReady
                 width: parent.width
                 implicitHeight: Math.max(getLabel.implicitHeight, getButton.implicitHeight)
                 Label {
@@ -661,12 +638,143 @@ Panel {
                   anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                   iconText: "\uf019" // Font Awesome download
                   tooltipText: strings.t("panel.albumDownload")
-                  foreground: root.bar ? root.bar.foreground : Commons.Color.foreground
+                  foreground: root.fg
                   fontFamily: root.bar ? root.bar.fontFamily : Style.font.family
                   enabled: !root.albumBusy
                   onClicked: root.getAlbum()
                 }
               }
+            }
+
+            // Downloaded: cover, now playing, controls, songs.
+            Column {
+              visible: root.albumReady
+              width: parent.width
+              spacing: Style.space(12)
+
+              Item {
+                width: parent.width
+                implicitHeight: albumCover.height
+                Image {
+                  id: albumCover
+                  width: Style.space(112); height: width
+                  source: root.albumReady ? "file://" + root.albumDir + "/" + (root.albumArt || "cover.jpg") : ""
+                  sourceSize.width: 256; sourceSize.height: 256
+                  fillMode: Image.PreserveAspectCrop
+                  asynchronous: true
+                }
+                Column {
+                  anchors.left: albumCover.right; anchors.leftMargin: Style.space(12); anchors.right: parent.right
+                  anchors.verticalCenter: albumCover.verticalCenter
+                  spacing: Style.space(4)
+                  Label { width: parent.width; text: strings.t("panel.albumTitle"); font.bold: true }
+                  Hint { width: parent.width; text: strings.t("panel.albumByline") }
+                  Label {
+                    width: parent.width
+                    color: root.bar ? root.bar.accent || Commons.Color.accent : Commons.Color.accent
+                    text: !root.albumOn ? strings.t("panel.albumStopped")
+                      : (root.service.albumPaused ? strings.t("panel.albumPaused") : strings.t("panel.albumPlaying")) + " " + root.service.albumNow
+                  }
+                  // Transport: previous, play/pause, next, stop; then the booklet and the folder.
+                  Row {
+                    spacing: Style.space(6)
+                    PanelActionButton {
+                      iconText: "\uf048" // backward-step
+                      tooltipText: strings.t("panel.albumPrev")
+                      foreground: root.fg; fontFamily: root.bar ? root.bar.fontFamily : Style.font.family
+                      enabled: root.albumOn
+                      onClicked: root.service.albumPrev()
+                    }
+                    PanelActionButton {
+                      iconText: root.albumOn && !root.service.albumPaused ? "\uf04c" : "\uf04b" // pause / play
+                      tooltipText: !root.albumOn ? strings.t("panel.albumPlay") : root.service.albumPaused ? strings.t("panel.albumResume") : strings.t("panel.albumPause")
+                      foreground: root.fg; fontFamily: root.bar ? root.bar.fontFamily : Style.font.family
+                      bordered: true
+                      onClicked: root.service.albumToggle()
+                    }
+                    PanelActionButton {
+                      iconText: "\uf051" // forward-step
+                      tooltipText: strings.t("panel.albumNext")
+                      foreground: root.fg; fontFamily: root.bar ? root.bar.fontFamily : Style.font.family
+                      enabled: root.albumOn
+                      onClicked: root.service.albumNext()
+                    }
+                    PanelActionButton {
+                      iconText: "\uf04d" // stop
+                      tooltipText: strings.t("panel.albumStop")
+                      foreground: root.fg; fontFamily: root.bar ? root.bar.fontFamily : Style.font.family
+                      enabled: root.albumOn
+                      onClicked: root.service.albumStop()
+                    }
+                    Item { width: Style.space(6); height: 1 }
+                    PanelActionButton {
+                      iconText: "\uf02d" // book: liner notes and lyrics
+                      tooltipText: strings.t("panel.albumNotes")
+                      foreground: root.fg; fontFamily: root.bar ? root.bar.fontFamily : Style.font.family
+                      onClicked: Quickshell.execDetached(["xdg-open", "file://" + root.albumDir + "/booklet.html"])
+                    }
+                    PanelActionButton {
+                      iconText: "\uf07c" // folder-open
+                      tooltipText: strings.t("panel.albumFolder")
+                      foreground: root.fg; fontFamily: root.bar ? root.bar.fontFamily : Style.font.family
+                      onClicked: Quickshell.execDetached(["xdg-open", root.albumDir])
+                    }
+                  }
+                }
+              }
+
+              // The songs: click one to play from there.
+              Column {
+                width: parent.width
+                spacing: 0
+                Repeater {
+                  model: root.service ? root.service.albumList : []
+                  delegate: Rectangle {
+                    id: songRow
+                    required property var modelData
+                    required property int index
+                    readonly property bool current: root.albumOn && root.service.albumPos === index
+                    width: parent ? parent.width : 0
+                    implicitHeight: songTitle.implicitHeight + Style.space(8)
+                    radius: Style.cornerRadius
+                    color: current ? Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.14)
+                      : songMouse.containsMouse ? Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.07) : "transparent"
+                    Label {
+                      id: songNum
+                      anchors.left: parent.left; anchors.leftMargin: Style.space(6); anchors.verticalCenter: parent.verticalCenter
+                      width: Style.space(26)
+                      horizontalAlignment: Text.AlignRight
+                      text: songRow.current ? (root.service.albumPaused ? "\u2016" : "\u266a") : String(index + 1)
+                      opacity: songRow.current ? 1 : 0.55
+                    }
+                    Label {
+                      id: songTitle
+                      anchors.left: songNum.right; anchors.leftMargin: Style.space(10)
+                      anchors.right: songTime.left; anchors.rightMargin: Style.space(8)
+                      anchors.verticalCenter: parent.verticalCenter
+                      text: modelData.title
+                      font.bold: songRow.current
+                    }
+                    Label {
+                      id: songTime
+                      anchors.right: parent.right; anchors.rightMargin: Style.space(6); anchors.verticalCenter: parent.verticalCenter
+                      text: Model.minSec(modelData.seconds)
+                      opacity: 0.55
+                    }
+                    MouseArea {
+                      id: songMouse
+                      anchors.fill: parent
+                      hoverEnabled: true
+                      cursorShape: Qt.PointingHandCursor
+                      onClicked: root.service.albumJump(songRow.index)
+                    }
+                  }
+                }
+              }
+
+              SliderRow { label: strings.t("panel.albumVolume"); key: "albumVolume"; unit: "%"; minimum: 0; maximum: 100; step: 5; value: root.cfg.albumVolume }
+              SwitchRow { label: strings.t("panel.albumOn"); key: "album"; checked: root.cfg.album }
+              Hint { width: parent.width; text: strings.t("panel.albumHint") }
             }
           }
 

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.codepilots.terminal-snow",
   "name": "Terminal Snow",
-  "version": "0.27.0",
+  "version": "0.27.1",
   "author": "Autumn Thomson",
   "license": "MIT",
   "description": "Your ultimate Omarchy plugin for festive cheer. Snow falls over your terminals and settles on the text, then drifts, slides off in little avalanches and turns to icicles. Switch on a twinkling forest, reindeer, an elf village that sings carols, foxes, owls, penguins, seals and visits from Santa, plus a snow blower for when you need to see what you're working on.",
@@ -111,7 +111,8 @@
       "sledging": true,
       "footprints": true,
       "refreshRate": "0",
-      "album": false
+      "album": false,
+      "albumVolume": 60
     },
     "schema": [
       {
@@ -335,9 +336,18 @@
       {
         "key": "album",
         "type": "boolean",
-        "label": "Play the village album",
+        "label": "Start the album with the snow",
         "defaultValue": false,
-        "description": "Twelve full-length songs by the elves, played in order while it snows, in mpv with no window (skip, pause and volume are in the bar's media controls). Download them first from the Village tab (about 66 MB with cover art, lyrics and liner notes, from the plugin's GitHub release, checksummed); without them this does nothing."
+        "description": "Start the village album (12 songs, played in mpv with no window) whenever the snow starts, and stop it when the snow stops. Play it any time from the Album tab. Download it first from that tab (about 66 MB with cover art, lyrics and liner notes, from the plugin's GitHub release, checksummed)."
+      },
+      {
+        "key": "albumVolume",
+        "type": "integer",
+        "label": "Album volume",
+        "min": 0,
+        "max": 100,
+        "step": 5,
+        "defaultValue": 60
       },
       {
         "key": "settleOnBottom",

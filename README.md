@@ -54,15 +54,16 @@ Disabling or removing the plugin stops the overlay within a few seconds. The ove
 - **Which windows:** only windows whose class matches the Windows tab list are captured. The default list covers foot, Alacritty, kitty, Ghostty and Omarchy's TUIs.
 - **Mouse pointer:** the snow blower reads the pointer position from Hyprland's socket, and only while the blower is on.
 - **Friends' names:** the names the elves gossip about are a setting, kept in your `shell.json`.
-- **The village album is the only download, and only on request.** Nothing is fetched until you click Download on the Village tab (or run `album/get-album.sh`). It then fetches twelve MP3s plus cover art, lyrics and liner notes, about 66 MB, from this plugin's GitHub release with `curl`. Each file is checked against the SHA-256 in `album/album.json` before it is used. They go in `~/.local/share/terminal-snow/album`. To delete them, run `album/get-album.sh --remove`.
+- **The village album is the only download, and only on request.** Nothing is fetched until you click Download on the Album tab (or run `album/get-album.sh`). It then fetches twelve MP3s plus cover art, lyrics and liner notes, about 66 MB, from this plugin's GitHub release with `curl`. Each file is checked against the SHA-256 in `album/album.json` before it is used. They go in `~/.local/share/terminal-snow/album`. To delete them, run `album/get-album.sh --remove`.
 
 ## Control
 
-- **Settings:** left-click the bar button for the panel, which has tabs for Snow, Drifts, Extras, Village, Animals and Windows. Right-click toggles the snow.
+- **Settings:** left-click the bar button for the panel, which has tabs for Snow, Drifts, Extras, Village, Album, Animals and Windows. Right-click toggles the snow.
 - **Settings from scripts or keybinds:** `omarchy-shell io.github.codepilots.terminal-snow-config set <key> <value>`, or `get` to read them all.
+- **The album from a keybind:** `omarchy-shell io.github.codepilots.terminal-snow album <play|pause|next|prev|stop|status>`. It works with the snow on or off.
 - **Make something happen now,** for example from a keybind: `quickshell ipc --path <plugin dir>/overlay call terminal-snow <function>`. The functions are:
   - `carol` and `stopCarol`
-  - `album`, which says whether the album is playing
+  - `album`, which says whether the album is playing (the tree carols wait while it does)
   - `elves <chat|gym|snowman|angel|sweep|ladder>`
   - `visit <santa|fox|owl|penguin|seal|explorer>`
   - `visit sleigh`, and `pretend "2026-12-24 21:30"` to preview a date and time (`pretend now` to stop)
@@ -72,10 +73,12 @@ Disabling or removing the plugin stops the overlay within a few seconds. The ove
 
 The elves have an album: *Terminal Snow Village*, twelve songs and an hour long, following one winter's day in the village from the morning sweep to the carol round the tree. It comes with cover art for every song, lyrics and liner notes. A 30-second chorus from each song is part of the carol rotation round the village tree, alongside the three original carols. To hear the full songs:
 
-1. Open the Village tab and click Download under "Village album" (about 66 MB, see Privacy above).
-2. Turn on "Play the album while it snows".
+1. Open the Album tab and click Download (about 66 MB, see Privacy above).
+2. Press play, or click a song to play from there.
 
-The songs play in order, on a loop, while it snows, starting at the carol volume. They play in `mpv` with no window, as the user unit `terminal-snow-album.service`, so skip, pause and volume are in the bar's media controls, with each song's title and art. The panel's album section opens the album booklet (`booklet.html`: liner notes, art and lyrics, offline) in your browser. `NOTES.md` and `LYRICS.md` sit beside it. They stop when the snow stops. No tree carols are sung while the album is on.
+The Album tab has the cover (it follows the song that's playing), play/pause, previous, next and stop, the twelve songs with their lengths, and its own volume. The book button opens the album booklet (`booklet.html`: liner notes, art and lyrics, offline) in your browser; `NOTES.md` and `LYRICS.md` sit beside it.
+
+The songs play in order, on a loop, in `mpv` with no window, as the user unit `terminal-snow-album.service`. So they also show in the bar's media controls, with each song's title and art, and keep playing across shell restarts. Play it whenever you like: it doesn't need the snow. To have it start with the snow instead, turn on "Start the album when the snow starts"; then it also stops when the snow stops. The tree carols wait while the album plays.
 
 ## Elves that react to your commands
 

@@ -48,7 +48,8 @@ Item {
   function save() {
     if (!root.loaded) return
     stateFile.setText(JSON.stringify({
-      snowing: root.snowing, level: root.level, settings: root.settings, themeRgb: root.themeRgb
+      snowing: root.snowing, level: root.level, settings: root.settings, themeRgb: root.themeRgb,
+      albumPlaying: root.albumActive && !root.albumPaused
     }) + "\n")
   }
   onThemeRgbChanged: save()
@@ -78,6 +79,19 @@ Item {
     function on(): void { root.setSnowing(true) }
     function off(): void { root.setSnowing(false) }
     function level(name: string): void { root.setLevel(name) }
+    // The village album, for keybinds: play (from the start, or resume), pause
+    // (toggle), next, prev, stop, or status.
+    function album(cmd: string): string {
+      if (!root.albumList.length) return "album not downloaded"
+      if (cmd === "play") { if (!root.albumActive) root.albumToggle(); else if (root.albumPaused) root.albumCmd(["set_property", "pause", false]) }
+      else if (cmd === "pause") root.albumToggle()
+      else if (cmd === "next") root.albumNext()
+      else if (cmd === "prev") root.albumPrev()
+      else if (cmd === "stop") root.albumStop()
+      else if (cmd !== "status") return "use: play pause next prev stop status"
+      return !root.albumActive ? (cmd === "play" ? "starting" : "stopped")
+        : (root.albumPaused ? "paused: " : "playing: ") + root.albumNow
+    }
     function status(): string {
       return (root.snowing ? "on " : "off ") + root.level + (root.overlayActive ? " (overlay running)" : "")
     }
@@ -103,8 +117,8 @@ Item {
       : ["systemctl", "--user", "stop", root.unit]
     control.running = true
   }
-  onSnowingChanged: applyOverlay()
-  onLoadedChanged: applyOverlay()
+  onSnowingChanged: { applyOverlay(); albumFollowSnow() }
+  onLoadedChanged: { applyOverlay(); if (loaded) albumProbe.running = true }
 
   // Disabled or removed: stop the overlay, unless a reloaded copy of this
   // service is still answering a few seconds later.
@@ -133,5 +147,149 @@ Item {
     repeat: true
     running: root.snowing
     onTriggered: if (!probe.running) probe.running = true
+  }
+
+  // ---- the village album ---------------------------------------------------
+  // Twelve songs downloaded by album/get-album.sh. mpv plays them with no
+  // window as the user unit terminal-snow-album.service (so they keep playing
+  // across shell restarts and show in the bar's media controls); the panel
+  // drives it over mpv's JSON IPC socket. "album" in the settings starts it
+  // with the snow and stops it with the snow; the Album tab plays it any time.
+  readonly property string albumDir: (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share") + "/terminal-snow/album"
+  readonly property string albumUnit: "terminal-snow-album.service"
+  readonly property string albumSockPath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/terminal-snow-album.sock"
+  property var albumList: []
+  property bool albumActive: false
+  property bool albumPaused: false
+  property int albumPos: -1
+  property bool albumBySnow: false
+  readonly property bool albumWithSnow: root.settings && root.settings.album === true
+  readonly property int albumVolume: Model.clampInt(root.settings ? root.settings.albumVolume : undefined, 0, 100, 60)
+  readonly property string albumNow: albumPos >= 0 && albumPos < albumList.length ? albumList[albumPos].title : ""
+  onAlbumActiveChanged: { if (!albumActive) { albumPaused = false; albumPos = -1; albumBySnow = false } save() }
+  onAlbumPausedChanged: save()
+  onAlbumVolumeChanged: albumCmd(["set_property", "volume", albumVolume])
+  onAlbumWithSnowChanged: albumFollowSnow()
+
+  FileView {
+    id: albumFile
+    path: root.albumDir + "/album.json"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: { root.albumList = Model.albumTracks(albumFile.text()); root.albumFollowSnow() }
+    onLoadFailed: root.albumList = []
+  }
+
+  function albumPlay(index) {
+    if (!root.albumList.length) return
+    var start = Math.max(0, Math.min(root.albumList.length - 1, index | 0))
+    // File names are checked by Model.albumTracks (NN-slug.mp3 / .jpg only).
+    // Each song gets its art as an external cover file, so mpv-mpris hands
+    // the bar a file:// artUrl (the art embedded in the MP3 only reaches it as
+    // a ~450 kB data: URL, which the bar's media widget doesn't show).
+    var files = []
+    root.albumList.forEach(function(t) {
+      if (t.art) files.push("--{", "--cover-art-files=" + root.albumDir + "/" + t.art, root.albumDir + "/" + t.file, "--}")
+      else files.push(root.albumDir + "/" + t.file)
+    })
+    root.albumPos = start
+    root.albumPaused = false
+    albumStart.command = ["sh", "-c",
+      "command -v mpv >/dev/null || { echo 'terminal-snow album: mpv not found' >&2; exit 1; }; " +
+      "systemctl --user stop \"$1\" 2>/dev/null; systemctl --user reset-failed \"$1\" 2>/dev/null; rm -f \"$2\"; " +
+      "u=$1; k=$2; v=$3; i=$4; shift 4; exec systemd-run --user --quiet --collect --unit=\"$u\" " +
+      "--description='Terminal Snow village album' -p Nice=5 " +
+      "mpv --no-video --force-window=no --no-terminal --idle=no --loop-playlist=inf " +
+      "--input-ipc-server=\"$k\" --volume=\"$v\" --playlist-start=\"$i\" \"$@\"",
+      "sh", root.albumUnit, root.albumSockPath, String(root.albumVolume), String(start)].concat(files)
+    albumStart.running = true
+  }
+  function albumStop() {
+    root.albumActive = false
+    albumSock.connected = false
+    Quickshell.execDetached(["systemctl", "--user", "stop", root.albumUnit])
+  }
+  function albumToggle() {
+    if (!root.albumActive) { root.albumBySnow = false; root.albumPlay(0) }
+    else albumCmd(["cycle", "pause"])
+  }
+  function albumJump(index) {
+    root.albumBySnow = false
+    if (!root.albumActive) { root.albumPlay(index); return }
+    albumCmd(["playlist-play-index", index | 0])
+    albumCmd(["set_property", "pause", false])
+  }
+  function albumNext() { if (root.albumActive) albumCmd(["playlist-next", "force"]) }
+  function albumPrev() { if (root.albumActive) albumCmd(["playlist-prev", "force"]) }
+  function albumCmd(args) {
+    if (!root.albumActive || !albumSock.connected) return
+    albumSock.write(JSON.stringify({ command: args }) + "\n")
+    albumSock.flush()
+  }
+  function albumFollowSnow() {
+    if (!root.loaded) return
+    if (root.snowing && root.albumWithSnow && !root.albumActive && root.albumList.length) {
+      root.albumPlay(0); root.albumBySnow = true
+    } else if ((!root.snowing || !root.albumWithSnow) && root.albumBySnow) {
+      root.albumStop()
+    }
+  }
+
+  Process {
+    id: albumStart
+    stderr: StdioCollector { onStreamFinished: if (text.trim() !== "") console.warn(text.trim()) }
+    onExited: function(code) {
+      root.albumActive = code === 0
+      if (code === 0) albumConnect.restart()
+    }
+  }
+  // mpv creates its socket a moment after the unit starts; keep trying briefly.
+  Timer {
+    id: albumConnect
+    interval: 300
+    repeat: true
+    property int tries: 0
+    onRunningChanged: if (running) tries = 0
+    onTriggered: {
+      if (!root.albumActive || albumSock.connected || ++tries > 30) { stop(); return }
+      albumSock.connected = false
+      albumSock.connected = true
+    }
+  }
+  Socket {
+    id: albumSock
+    path: root.albumSockPath
+    onConnectionStateChanged: {
+      if (connected) {
+        albumConnect.stop()
+        write(JSON.stringify({ command: ["observe_property", 1, "playlist-pos"] }) + "\n")
+        write(JSON.stringify({ command: ["observe_property", 2, "pause"] }) + "\n")
+        flush()
+      } else if (root.albumActive && !albumConnect.running) {
+        albumProbe.running = true   // mpv went away (stopped from outside, or crashed)?
+      }
+    }
+    parser: SplitParser {
+      splitMarker: "\n"
+      onRead: function(line) {
+        var m
+        try { m = JSON.parse(line) } catch (e) { return }
+        if (!m || m.event !== "property-change") return
+        if (m.name === "playlist-pos" && typeof m.data === "number") root.albumPos = m.data
+        else if (m.name === "pause") root.albumPaused = m.data === true
+      }
+    }
+  }
+  // On load (and when the socket drops): is a player from earlier still running?
+  Process {
+    id: albumProbe
+    command: ["systemctl", "--user", "is-active", "--quiet", root.albumUnit]
+    onExited: function(code) {
+      var was = root.albumActive
+      root.albumActive = code === 0
+      if (root.albumActive && !albumSock.connected) albumConnect.restart()
+      if (!was && !root.albumActive) root.albumFollowSnow()
+    }
   }
 }

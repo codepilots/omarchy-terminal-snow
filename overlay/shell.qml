@@ -54,6 +54,7 @@ ShellRoot {
         root.snowing = s.snowing === true
         root.level = Model.normalizeLevel(s.level)
         root.config = Model.buildConfig(s.settings, s.themeRgb)
+        root.albumOn = s.albumPlaying === true
       } catch (e) {}
     }
   }
@@ -219,57 +220,16 @@ ShellRoot {
   onSnowingChanged: if (!snowing && root.carolBusy) root.finishCarol()
 
   // ---- the village album ---------------------------------------------------
-  // Twelve full-length songs, downloaded separately (album/get-album.sh) into
-  // the data directory. With the "album" setting on, mpv plays them in order,
-  // on a loop, while it snows: no window, and the bar's media controls see it
-  // through mpv-mpris. It runs as its own user unit, tied to the overlay's, so
-  // it stops with the snow. The tree carols wait while it plays.
-  readonly property string albumDir: (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share") + "/terminal-snow/album"
-  readonly property string albumUnit: "terminal-snow-album.service"
-  property var albumList: []
-  readonly property bool albumWanted: root.config.album
-  readonly property bool albumOn: root.snowing && root.albumWanted && root.albumList.length > 0
-  onAlbumWantedChanged: if (albumWanted) albumFile.reload()
-  FileView {
-    id: albumFile
-    path: root.albumDir + "/album.json"
-    watchChanges: true
-    printErrors: false
-    onFileChanged: reload()
-    onLoaded: root.albumList = Model.albumTracks(albumFile.text())
-    onLoadFailed: root.albumList = []
-  }
-  function albumStart() {
-    // File names are checked by Model.albumTracks (NN-slug.mp3 only).
-    var files = root.albumList.map(function(t) { return root.albumDir + "/" + t.file })
-    albumCtl.command = ["sh", "-c",
-      "systemctl --user is-active --quiet \"$1\" && exit 0; systemctl --user reset-failed \"$1\" 2>/dev/null; " +
-      "command -v mpv >/dev/null || { echo 'terminal-snow album: mpv not found' >&2; exit 1; }; " +
-      "u=$1; v=$2; shift 2; exec systemd-run --user --quiet --collect --unit=\"$u\" --description='Terminal Snow village album' " +
-      "-p PartOf=terminal-snow-overlay.service -p Nice=5 " +
-      "mpv --no-video --force-window=no --no-terminal --loop-playlist=inf --volume=\"$v\" -- \"$@\"",
-      "sh", root.albumUnit, String(root.config.carolVolume)].concat(files)
-    albumCtl.running = true
-  }
-  function albumStop() { Quickshell.execDetached(["systemctl", "--user", "stop", root.albumUnit]) }
-  onAlbumOnChanged: {
-    if (albumOn) { if (root.carolBusy) root.finishCarol(); root.albumStart() }
-    else root.albumStop()
-  }
-  Process {
-    id: albumCtl
-    stderr: StdioCollector { onStreamFinished: if (text.trim() !== "") console.warn(text.trim()) }
-  }
-  Component.onDestruction: if (root.albumOn) root.albumStop()
-  // A restart of the overlay unit restarts the album unit too (PartOf); once
-  // settings and the song list have loaded, stop it if it shouldn't be playing.
-  Timer { interval: 4000; running: true; onTriggered: if (!root.albumOn) root.albumStop() }
+  // The shell's service plays the album (see Service.qml) and writes
+  // "albumPlaying" into the state file; the tree carols wait while it plays.
+  property bool albumOn: false
+  onAlbumOnChanged: if (albumOn && root.carolBusy) root.finishCarol()
 
   IpcHandler {
     target: "terminal-snow"
     function carol(): string { if (root.albumOn) return "album playing"; root.carolRequest++; return root.carolBusy ? "busy" : "ok" }
-    // The village album: "on" if mpv is playing it (control it from the bar).
-    function album(): string { return root.albumOn ? "on" : root.albumList.length ? "album off" : "album not downloaded" }
+    // The village album: "playing" or "off" (play it from the panel's Album tab).
+    function album(): string { return root.albumOn ? "playing" : "off" }
     function stopCarol(): string { root.finishCarol(); return "ok" }
     // Make the elves do something now: chat gym snowman angel sweep ladder.
     function elves(kind: string): string { root.elfReply = "no village"; root.elfRequest(kind); return root.elfReply }

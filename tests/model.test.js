@@ -1,7 +1,7 @@
 // Run: node tests/model.test.js
 const fs = require("fs"), path = require("path"), assert = require("assert")
 const src = fs.readFileSync(path.join(__dirname, "..", "overlay", "Model.js"), "utf8").replace(/^\.pragma library\s*/, "")
-const M = new Function(src + "; return { LEVELS, PRESETS, DEFAULT_CLASSES, normalizeLevel, nextLevel, preset, compilePatterns, matches, panesFor, windAngle, parseHex, clampInt, oneOf, buildConfig, decodeLedges, parseCursor, albumTracks }")()
+const M = new Function(src + "; return { LEVELS, PRESETS, DEFAULT_CLASSES, normalizeLevel, nextLevel, preset, compilePatterns, matches, panesFor, windAngle, parseHex, clampInt, oneOf, buildConfig, decodeLedges, parseCursor, albumTracks, minSec }")()
 
 const pats = M.compilePatterns(M.DEFAULT_CLASSES)
 assert(M.matches(pats, "foot"))
@@ -84,10 +84,16 @@ assert.strictEqual(M.buildConfig({}, null).album, false)
 assert.strictEqual(M.buildConfig({ album: "yes" }, null).album, false)
 assert.strictEqual(M.buildConfig({ album: true }, null).album, true)
 assert.deepStrictEqual(M.albumTracks(JSON.stringify({ tracks: [
-  { file: "01-sweep-the-deep-drift.mp3", title: "Sweep the Deep Drift" },
+  { file: "01-sweep-the-deep-drift.mp3", title: "Sweep the Deep Drift", seconds: 300.0, art: "01-sweep-the-deep-drift.jpg" },
   { file: "../../etc/passwd" }, { file: "02-x.wav" }, { file: "/abs/03-y.mp3" }, null,
-  { file: "04-no-title.mp3" }] })),
-  [{ file: "01-sweep-the-deep-drift.mp3", title: "Sweep the Deep Drift" }, { file: "04-no-title.mp3", title: "04-no-title.mp3" }])
+  { file: "04-no-title.mp3", seconds: -5, art: "../x.jpg" }] })),
+  [{ file: "01-sweep-the-deep-drift.mp3", title: "Sweep the Deep Drift", seconds: 300, art: "01-sweep-the-deep-drift.jpg" },
+   { file: "04-no-title.mp3", title: "04-no-title.mp3", seconds: 0, art: "" }])
+assert.strictEqual(M.buildConfig({}, null).albumVolume, 60)
+assert.strictEqual(M.buildConfig({ albumVolume: 500 }, null).albumVolume, 100)
+assert.strictEqual(M.minSec(295), "4:55")
+assert.strictEqual(M.minSec(3600), "60:00")
+assert.strictEqual(M.minSec("x"), "0:00")
 assert.deepStrictEqual(M.albumTracks("not json"), [])
 assert.deepStrictEqual(M.albumTracks(undefined), [])
 

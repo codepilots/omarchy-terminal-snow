@@ -184,6 +184,7 @@ function buildConfig(s, themeRgb) {
     carolMinutes: clampInt(s.carolMinutes, 2, 60, 10),
     carolVolume: clampInt(s.carolVolume, 0, 100, 50),
     album: s.album === true,
+    albumVolume: clampInt(s.albumVolume, 0, 100, 60),
     steadySeconds: clampInt(s.steadySeconds, 0, 60, 0),
     reindeerJump: clampInt(s.reindeerJump, 1, 10, 1),
     reindeerSounds: s.reindeerSounds !== false,
@@ -377,7 +378,7 @@ function typingChange(older, prev, next, lineCells) {
 
 // The village album (downloaded separately, see album/). `raw` is the text of
 // the album.json the download script left in the data directory; returns the
-// playable tracks as [{ file, title }], keeping only plain "NN-slug.mp3"
+// playable tracks as [{ file, title, seconds, art }], keeping only plain "NN-slug.mp3"
 // names so nothing outside that directory can be named.
 function albumTracks(raw) {
   var out = []
@@ -388,7 +389,15 @@ function albumTracks(raw) {
   for (var i = 0; i < list.length && out.length < 32; i++) {
     var t = list[i]
     if (!t || typeof t.file !== "string" || !/^[0-9]{2}-[a-z0-9-]{1,80}\.mp3$/.test(t.file)) continue
-    out.push({ file: t.file, title: typeof t.title === "string" ? t.title.slice(0, 120) : t.file })
+    out.push({ file: t.file, title: typeof t.title === "string" ? t.title.slice(0, 120) : t.file,
+      seconds: typeof t.seconds === "number" && t.seconds > 0 && t.seconds < 36000 ? Math.round(t.seconds) : 0,
+      art: typeof t.art === "string" && /^[0-9]{2}-[a-z0-9-]{1,80}\.jpg$/.test(t.art) ? t.art : "" })
   }
   return out
+}
+
+// "m:ss" for the album's track list.
+function minSec(seconds) {
+  var n = Math.max(0, Math.round(Number(seconds) || 0))
+  return Math.floor(n / 60) + ":" + (n % 60 < 10 ? "0" : "") + (n % 60)
 }
