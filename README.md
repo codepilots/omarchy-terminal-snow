@@ -98,7 +98,8 @@ Expect roughly 20–65% of one CPU core while it snows, less while you're typing
 | `Panel.qml` | Bar button, settings panel, config IPC |
 | `overlay/` | Standalone Quickshell config that draws everything: `shell.qml`, `SnowPane.qml`, one QML file per character, and the pure-JS models (`Drift`, `Fauna`, `Village`, `Wildlife`, `Lights`, `Trees`). Drifts are drawn on a worker thread (`DriftDraw.mjs`, `drawWorker.mjs`). Also `ledges.py`, sounds and carols. |
 | `i18n/en.json` | Panel strings |
-| `tools/el.py` | Development only: the ElevenLabs helper used to make the carols. It reads the key from `ELEVENLABS_API_KEY` (or `ELEVENLABS_OP_REF` with the 1Password CLI). |
+| `tools/el.py` | Development only: the ElevenLabs helper that made the original carol plans (lyrics and styles). It reads the key from `ELEVENLABS_API_KEY` (or `ELEVENLABS_OP_REF` with the 1Password CLI). Nothing shipped is made with it now. |
+| `tools/acestep_carols.py` | Development only: renders the carols with ACE-Step 1.5 on a local GPU from `overlay/carols/*.plan.json` (run from an ACE-Step checkout; see the script's header). |
 | `tools/sao.py` | Development only: renders the sound effects with Stable Audio Open on a local GPU (`sao.py <model dir> <out dir> [names]`, needs `diffusers`). |
 | `tests/` | Node tests for the JS models, a Python test for the ledge helper |
 
@@ -115,9 +116,6 @@ omarchy plugin validate .
 
 ## Licence and credits
 
-- **Code:** MIT. See `LICENSE`. The manifest says `MIT AND LicenseRef-TerminalSnow-Carols`: MIT for everything except the carols, which have their own terms.
+- **Code:** MIT. See `LICENSE`.
 - **Sound effects:** MIT, like the code. The animal calls, thuds, rumble and sparkle (`overlay/sounds/`, `overlay/*.wav`) were made with [Stable Audio Open](https://huggingface.co/stabilityai/stable-audio-open-1.0), run locally with `tools/sao.py`. Santa's "ho ho ho" is a real recording.
-- **Carols are not covered by the MIT licence.** The carols (`overlay/carols/`) are AI-generated, made with [ElevenLabs](https://elevenlabs.io).
-  - You may use and redistribute them only as part of Terminal Snow, or a modified version of it.
-  - You may not use them on their own or in other works, put them on streaming services, or collect them into a music library.
-  - See the note at the end of `LICENSE`.
+- **Carols:** MIT, like the code. The three carols (`overlay/carols/`) were made with [ACE-Step 1.5](https://github.com/ace-step/ACE-Step-1.5), run locally with `tools/acestep_carols.py`.
