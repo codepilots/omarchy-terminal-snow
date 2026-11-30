@@ -183,6 +183,7 @@ function buildConfig(s, themeRgb) {
     carols: s.carols !== false,
     carolMinutes: clampInt(s.carolMinutes, 2, 60, 10),
     carolVolume: clampInt(s.carolVolume, 0, 100, 50),
+    album: s.album === true,
     steadySeconds: clampInt(s.steadySeconds, 0, 60, 0),
     reindeerJump: clampInt(s.reindeerJump, 1, 10, 1),
     reindeerSounds: s.reindeerSounds !== false,
@@ -372,4 +373,22 @@ function typingChange(older, prev, next, lineCells) {
   var upto = Math.min(A.end, Bn.end) - 2, diff = 0
   for (var c = 0; c <= upto; c++) if (!!A.cols[c] !== !!Bn.cols[c]) diff++
   return diff <= 2
+}
+
+// The village album (downloaded separately, see album/). `raw` is the text of
+// the album.json the download script left in the data directory; returns the
+// playable tracks as [{ file, title }], keeping only plain "NN-slug.mp3"
+// names so nothing outside that directory can be named.
+function albumTracks(raw) {
+  var out = []
+  if (typeof raw !== "string" || raw.length > 65536) return out
+  var a
+  try { a = JSON.parse(raw) } catch (e) { return out }
+  var list = a && Array.isArray(a.tracks) ? a.tracks : []
+  for (var i = 0; i < list.length && out.length < 32; i++) {
+    var t = list[i]
+    if (!t || typeof t.file !== "string" || !/^[0-9]{2}-[a-z0-9-]{1,80}\.mp3$/.test(t.file)) continue
+    out.push({ file: t.file, title: typeof t.title === "string" ? t.title.slice(0, 120) : t.file })
+  }
+  return out
 }

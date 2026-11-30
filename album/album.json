@@ -1,0 +1,249 @@
+{
+ "album": "Terminal Snow Village",
+ "base": "https://github.com/codepilots/omarchy-terminal-snow/releases/download/album-1",
+ "licence": "MIT",
+ "made_with": "ACE-Step 1.5 (acestep-v15-turbo + acestep-5Hz-lm-0.6B), rendered locally",
+ "tracks": [
+  {
+   "track": 1,
+   "title": "Sweep the Deep Drift",
+   "file": "01-sweep-the-deep-drift.mp3",
+   "bytes": 5174237,
+   "seconds": 300.0,
+   "sha256": "c9e7d1b9b53bf3542ffd0125ddce1038f5686d758a09c1cbc323997bfefedb34",
+   "excerpt": {
+    "file": "overlay/carols/album01.mp3",
+    "from": 44.0
+   },
+   "art": "01-sweep-the-deep-drift.jpg"
+  },
+  {
+   "track": 2,
+   "title": "Cinnamon & Cloves on Cobble Lane",
+   "file": "02-cinnamon-and-cloves.mp3",
+   "bytes": 5051014,
+   "seconds": 295.0,
+   "sha256": "54b938438bdcfaf6bc201bc08bae401589bb33f80962ab69c1017beeabeca3e8",
+   "excerpt": {
+    "file": "overlay/carols/album02.mp3",
+    "from": 47.3
+   },
+   "art": "02-cinnamon-and-cloves.jpg"
+  },
+  {
+   "track": 3,
+   "title": "Catch Me If You Can",
+   "file": "03-catch-me-if-you-can.mp3",
+   "bytes": 5061989,
+   "seconds": 295.0,
+   "sha256": "b8043c7f13509f82d6741dc83ae2c31f89157fee9dfc4e3db254b80152f170aa",
+   "excerpt": {
+    "file": "overlay/carols/album03.mp3",
+    "from": 70.92
+   },
+   "art": "03-catch-me-if-you-can.jpg"
+  },
+  {
+   "track": 4,
+   "title": "Knitted Hats & Waddle Strut",
+   "file": "04-knitted-hats-and-waddle-strut.mp3",
+   "bytes": 5041128,
+   "seconds": 295.0,
+   "sha256": "6d06824c68400d911c8ae99a3492ff0883ce1d7f1cc653aa0997c1564cc840ae",
+   "excerpt": {
+    "file": "overlay/carols/album04.mp3",
+    "from": 46.02
+   },
+   "art": "04-knitted-hats-and-waddle-strut.jpg"
+  },
+  {
+   "track": 5,
+   "title": "Figure Eights on Frozen Glass",
+   "file": "05-figure-eights-on-frozen-glass.mp3",
+   "bytes": 5154678,
+   "seconds": 300.0,
+   "sha256": "27cbdf3f15d87a704e41b4414a7b49dc5b816fdbd867682867491b22fbad080a",
+   "excerpt": {
+    "file": "overlay/carols/album05.mp3",
+    "from": 69.34
+   },
+   "art": "05-figure-eights-on-frozen-glass.jpg"
+  },
+  {
+   "track": 6,
+   "title": "Steady, Little Hooves",
+   "file": "06-steady-little-hooves.mp3",
+   "bytes": 5103086,
+   "seconds": 300.0,
+   "sha256": "383246178b96901521635512dd221284069fc13824d05f484ef868c6c4a828c1",
+   "excerpt": {
+    "file": "overlay/carols/album06.mp3",
+    "from": 83.3
+   },
+   "art": "06-steady-little-hooves.jpg"
+  },
+  {
+   "track": 7,
+   "title": "Into the Terminal Forest",
+   "file": "07-into-the-terminal-forest.mp3",
+   "bytes": 5207736,
+   "seconds": 305.0,
+   "sha256": "2fecba6ffb4f30f34bf01de9e10f047c5de660e1c95d70f8e3d792575e38f2aa",
+   "excerpt": {
+    "file": "overlay/carols/album07.mp3",
+    "from": 80.9
+   },
+   "art": "07-into-the-terminal-forest.jpg"
+  },
+  {
+   "track": 8,
+   "title": "Who-Who in the Phosphor Pines",
+   "file": "08-who-who-in-the-phosphor-pines.mp3",
+   "bytes": 5046087,
+   "seconds": 295.0,
+   "sha256": "08fa69e949feb3bcbe82eb3f68c80d33b87913d9c338cb9d3bff128900c3ff52",
+   "excerpt": {
+    "file": "overlay/carols/album08.mp3",
+    "from": 56.4
+   },
+   "art": "08-who-who-in-the-phosphor-pines.jpg"
+  },
+  {
+   "track": 9,
+   "title": "Antlers Aglow",
+   "file": "09-antlers-aglow.mp3",
+   "bytes": 5142846,
+   "seconds": 300.0,
+   "sha256": "ac9359a4e7191ad6054130248fd7d83b415d6ca2deb9a6a23cf6a35588a67d9a",
+   "excerpt": {
+    "file": "overlay/carols/album09.mp3",
+    "from": 78.08
+   },
+   "art": "09-antlers-aglow.jpg"
+  },
+  {
+   "track": 10,
+   "title": "Mugs by the Hearth",
+   "file": "10-mugs-by-the-hearth.mp3",
+   "bytes": 5032230,
+   "seconds": 295.0,
+   "sha256": "eecce05e60b0bef4a3d1610ad146143d80f088ec7ee4656cac0cf4843792f998",
+   "excerpt": {
+    "file": "overlay/carols/album10.mp3",
+    "from": 65.3
+   },
+   "art": "10-mugs-by-the-hearth.jpg"
+  },
+  {
+   "track": 11,
+   "title": "Boots in the Snow",
+   "file": "11-boots-in-the-snow.mp3",
+   "bytes": 5187973,
+   "seconds": 300.0,
+   "sha256": "11d97584665216d206916c1711c8b194078c175c6126ba5e42f8f27bafe73808",
+   "excerpt": {
+    "file": "overlay/carols/album11.mp3",
+    "from": 58.26
+   },
+   "art": "11-boots-in-the-snow.jpg"
+  },
+  {
+   "track": 12,
+   "title": "Gather 'Round the Evergreen",
+   "file": "12-gather-round-the-evergreen.mp3",
+   "bytes": 5505581,
+   "seconds": 320.0,
+   "sha256": "e768d44a80925a2e8c6397809c84d56f528149daa129506840310ca7cb4280f5",
+   "excerpt": {
+    "file": "overlay/carols/album12.mp3",
+    "from": 62.86
+   },
+   "art": "12-gather-round-the-evergreen.jpg"
+  }
+ ],
+ "extras": [
+  {
+   "file": "cover.jpg",
+   "bytes": 572777,
+   "sha256": "fb7a5dd9670facaa2f061f01c75be7b66d7b8c4dfb96b4ff7c2bdcc3c30c5519"
+  },
+  {
+   "file": "booklet.html",
+   "bytes": 45076,
+   "sha256": "c13e22475f9d5fb194cb48f53ffc268301318a5a53ae595b108ce1c36b8024cc"
+  },
+  {
+   "file": "NOTES.md",
+   "bytes": 5054,
+   "sha256": "ae311f3779857fff0f4d93c29e454874fc995adbbb405315a43b3165632c3a00"
+  },
+  {
+   "file": "LYRICS.md",
+   "bytes": 34166,
+   "sha256": "53ec1cd06ff013a082934445a6dc877687dc3ba7db2866bac4125cf42094224a"
+  },
+  {
+   "file": "01-sweep-the-deep-drift.jpg",
+   "bytes": 360344,
+   "sha256": "3f78ed332cc8e407b27eafdb02e8143b7467de4bcfb58ba5ec2bbb226d832d40"
+  },
+  {
+   "file": "02-cinnamon-and-cloves.jpg",
+   "bytes": 318485,
+   "sha256": "d2615b9d01fe4f572ac6a535baf617a1d5e44c1e6c95a79af44df5fedfc6fd1e"
+  },
+  {
+   "file": "03-catch-me-if-you-can.jpg",
+   "bytes": 328926,
+   "sha256": "78a6e32b659aeb7a298077344bf9d9b48cb3240c37bb8c4a300a57bddcfdc7d0"
+  },
+  {
+   "file": "04-knitted-hats-and-waddle-strut.jpg",
+   "bytes": 307743,
+   "sha256": "e13b9aceb459d896023616bea80250abceee988feccf379889aaf2b9dcaef40b"
+  },
+  {
+   "file": "05-figure-eights-on-frozen-glass.jpg",
+   "bytes": 341249,
+   "sha256": "37d5005af04da626a7ec2e84d8b2640f2b647203fdef5a525bffc7dba44afeaa"
+  },
+  {
+   "file": "06-steady-little-hooves.jpg",
+   "bytes": 289225,
+   "sha256": "da2bbea672d98d26331143f9a51bcbdc5c118e522e0d1754d1fc85e2253d1765"
+  },
+  {
+   "file": "07-into-the-terminal-forest.jpg",
+   "bytes": 314161,
+   "sha256": "df2b9a4c58f795725a717a12d70f77e15e6efe0acd3fee555ab31a90583c620c"
+  },
+  {
+   "file": "08-who-who-in-the-phosphor-pines.jpg",
+   "bytes": 313984,
+   "sha256": "cdfeb88ad96ea45a29a6ce9ba5327a0e163f9162a742f23bd54364e209c8334d"
+  },
+  {
+   "file": "09-antlers-aglow.jpg",
+   "bytes": 329377,
+   "sha256": "a644f5a518fc26eb662aaa95f4c2aa80180224d31eb507c61719750f525def0d"
+  },
+  {
+   "file": "10-mugs-by-the-hearth.jpg",
+   "bytes": 299267,
+   "sha256": "6ceaaae700313c6ff0b201b4f49337fcefc90dd74b141d7bb47837021028326e"
+  },
+  {
+   "file": "11-boots-in-the-snow.jpg",
+   "bytes": 374602,
+   "sha256": "dd631276bc8a434c079b279fa5c1a0544e8e1eb5f72955a638d897678f4ad174"
+  },
+  {
+   "file": "12-gather-round-the-evergreen.jpg",
+   "bytes": 371824,
+   "sha256": "65a104ec5c8c5a7361b69c394f0fa64caeb071add272335e20bea77f4a5c28e9"
+  }
+ ],
+ "artist": "The Terminal Snow Elves",
+ "art_made_with": "OpenAI GPT Image 2 (openai/gpt-image-2 via OpenRouter)",
+ "lyrics_by": "Gemini 4 Neon (Google)"
+}

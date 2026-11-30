@@ -23,6 +23,7 @@ It is a click-through overlay, so you can even try it on other applications if y
 - `grim`, to read window contents. Omarchy includes it.
 - `python3`, to find ledges in the window image. Standard library only.
 - PipeWire's `pw-play`, for the animal and Santa sounds. Omarchy includes it. Without it, those sounds are simply skipped.
+- `mpv`, only for the optional village album. Omarchy includes it, and its `mpv-mpris` script, which puts the album in the bar's media controls.
 
 There are no other dependencies, no network access while running, and nothing runs as root.
 
@@ -53,6 +54,7 @@ Disabling or removing the plugin stops the overlay within a few seconds. The ove
 - **Which windows:** only windows whose class matches the Windows tab list are captured. The default list covers foot, Alacritty, kitty, Ghostty and Omarchy's TUIs.
 - **Mouse pointer:** the snow blower reads the pointer position from Hyprland's socket, and only while the blower is on.
 - **Friends' names:** the names the elves gossip about are a setting, kept in your `shell.json`.
+- **The village album is the only download, and only on request.** Nothing is fetched until you click Download on the Village tab (or run `album/get-album.sh`). It then fetches twelve MP3s plus cover art, lyrics and liner notes, about 66 MB, from this plugin's GitHub release with `curl`. Each file is checked against the SHA-256 in `album/album.json` before it is used. They go in `~/.local/share/terminal-snow/album`. To delete them, run `album/get-album.sh --remove`.
 
 ## Control
 
@@ -60,10 +62,20 @@ Disabling or removing the plugin stops the overlay within a few seconds. The ove
 - **Settings from scripts or keybinds:** `omarchy-shell io.github.codepilots.terminal-snow-config set <key> <value>`, or `get` to read them all.
 - **Make something happen now,** for example from a keybind: `quickshell ipc --path <plugin dir>/overlay call terminal-snow <function>`. The functions are:
   - `carol` and `stopCarol`
+  - `album`, which says whether the album is playing
   - `elves <chat|gym|snowman|angel|sweep|ladder>`
   - `visit <santa|fox|owl|penguin|seal|explorer>`
   - `visit sleigh`, and `pretend "2026-12-24 21:30"` to preview a date and time (`pretend now` to stop)
   - `stats`, which reports per-window counts.
+
+## The village album
+
+The elves have an album: *Terminal Snow Village*, twelve songs and an hour long, following one winter's day in the village from the morning sweep to the carol round the tree. It comes with cover art for every song, lyrics and liner notes. A 30-second chorus from each song is part of the carol rotation round the village tree, alongside the three original carols. To hear the full songs:
+
+1. Open the Village tab and click Download under "Village album" (about 66 MB, see Privacy above).
+2. Turn on "Play the album while it snows".
+
+The songs play in order, on a loop, while it snows, starting at the carol volume. They play in `mpv` with no window, as the user unit `terminal-snow-album.service`, so skip, pause and volume are in the bar's media controls, with each song's title and art. The panel's album section opens the album booklet (`booklet.html`: liner notes, art and lyrics, offline) in your browser. `NOTES.md` and `LYRICS.md` sit beside it. They stop when the snow stops. No tree carols are sung while the album is on.
 
 ## Elves that react to your commands
 
@@ -100,6 +112,9 @@ Expect roughly 20–65% of one CPU core while it snows, less while you're typing
 | `i18n/en.json` | Panel strings |
 | `tools/el.py` | Development only: the ElevenLabs helper that made the original carol plans (lyrics and styles). It reads the key from `ELEVENLABS_API_KEY` (or `ELEVENLABS_OP_REF` with the 1Password CLI). Nothing shipped is made with it now. |
 | `tools/acestep_carols.py` | Development only: renders the carols with ACE-Step 1.5 on a local GPU from `overlay/carols/*.plan.json` (run from an ACE-Step checkout; see the script's header). |
+| `album/` | `album.json` (song list, sizes, SHA-256s, release URL) and `get-album.sh`, which downloads and checks the full album |
+| `tools/album_art.py`, `tools/album_booklet.py` | Development only: generate the album artwork through OpenRouter (`OPENROUTER_API_KEY`, `ART_MODEL=openai/gpt-image-2`), then set the cover title, write `booklet.html`, `NOTES.md` and `LYRICS.md`, tag the MP3s (art, lyrics) and refresh `album/album.json` |
+| `tools/album_excerpts.py` | Development only: levels the rendered album, cuts the 30 s chorus excerpts (`overlay/carols/albumNN.mp3`), encodes the full songs for the release and writes `album/album.json` |
 | `tools/sao.py` | Development only: renders the sound effects with Stable Audio Open on a local GPU (`sao.py <model dir> <out dir> [names]`, needs `diffusers`). |
 | `tests/` | Node tests for the JS models, a Python test for the ledge helper |
 
@@ -118,4 +133,6 @@ omarchy plugin validate .
 
 - **Code:** MIT. See `LICENSE`.
 - **Sound effects:** MIT, like the code. The animal calls, thuds, rumble and sparkle (`overlay/sounds/`, `overlay/*.wav`) were made with [Stable Audio Open](https://huggingface.co/stabilityai/stable-audio-open-1.0), run locally with `tools/sao.py`. Santa's "ho ho ho" is a real recording.
-- **Carols:** MIT, like the code. The three carols (`overlay/carols/`) were made with [ACE-Step 1.5](https://github.com/ace-step/ACE-Step-1.5), run locally with `tools/acestep_carols.py`.
+- **Carols and album:** MIT, like the code. The three carols and the *Terminal Snow Village* album (the excerpts in `overlay/carols/` and the full songs on the release) were made with [ACE-Step 1.5](https://github.com/ace-step/ACE-Step-1.5), run locally. The carols were made with `tools/acestep_carols.py`.
+- **Album lyrics:** MIT. Written by Gemini 4 Neon (Google), whose terms don't claim ownership of generated content.
+- **Album artwork:** MIT. AI-generated with OpenAI GPT Image 2 (via OpenRouter); OpenAI's terms assign the output to the customer. The title is set by hand.

@@ -10,6 +10,7 @@
 import QtQuick
 import QtQuick.Controls
 import Quickshell
+import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -68,7 +69,7 @@ Panel {
     "settleSeconds", "settleOnBottom", "driftHeight", "windDirection", "windStrength", "gusts",
     "blower", "blowerRadius", "blowerStrength", "thud", "thudVolume", "avalanches", "trees", "treeStyle", "treeCount", "treeSize", "treeLights",
     "reindeer", "reindeerCount", "reindeerSize", "rudolph", "mossCount",
-    "village", "villageHouses", "elves", "villageSmoke", "carols", "carolMinutes", "carolVolume",
+    "village", "villageHouses", "elves", "villageSmoke", "carols", "carolMinutes", "carolVolume", "album",
     "steadySeconds", "reindeerJump", "reindeerSounds", "ice", "iceMinutes", "icicles", "iciclesTop", "icicleLength", "fairyLights", "lightsDistance", "explorers", "terminalReactions", "snowballs", "sledging", "footprints", "weather", "dayNight", "latitude", "christmas", "snowFullscreen", "whileTyping", "animationRate", "refreshRate", "elfChat", "elfFriends", "elfGym", "snowmen", "snowAngels", "sweeping", "feedReindeer", "ladders", "skating", "santa", "santaMinutes", "foxes", "foxCount", "owls", "owlCount", "penguins", "penguinCount", "penguinHats", "seals", "animalVolume"]
   ShellIpc {
     target: "io.github.codepilots.terminal-snow-config"
@@ -90,6 +91,38 @@ Panel {
       root.page = name
       root.open()
       return "ok"
+    }
+  }
+
+  // ---- the village album (downloaded on request, see album/get-album.sh) ----
+  readonly property string albumScript: String(Qt.resolvedUrl("album/get-album.sh")).replace(/^file:\/\//, "")
+  property bool albumReady: false
+  property bool albumBusy: false
+  property string albumError: ""
+  function getAlbum() {
+    if (root.albumBusy) return
+    root.albumBusy = true
+    root.albumError = ""
+    albumGet.running = true
+  }
+  readonly property string albumDir: (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share") + "/terminal-snow/album"
+  FileView {
+    id: albumFile
+    path: root.albumDir + "/album.json"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: root.albumReady = Model.albumTracks(albumFile.text()).length > 0
+    onLoadFailed: root.albumReady = false
+  }
+  Process {
+    id: albumGet
+    command: ["sh", root.albumScript]
+    stderr: StdioCollector { id: albumErr }
+    onExited: function(code) {
+      root.albumBusy = false
+      root.albumError = code === 0 ? "" : (albumErr.text.trim().split("\n").pop() || "download failed").slice(0, 200)
+      albumFile.reload()
     }
   }
 
@@ -565,7 +598,75 @@ Panel {
               spacing: Style.space(12)
               SwitchRow { label: strings.t("panel.carolsOn"); key: "carols"; checked: root.cfg.carols }
               SliderRow { visible: root.cfg.carols; label: strings.t("panel.carolMinutes"); key: "carolMinutes"; unit: " min"; minimum: 2; maximum: 60; step: 1; value: root.cfg.carolMinutes }
-              SliderRow { visible: root.cfg.carols; label: strings.t("panel.carolVolume"); key: "carolVolume"; unit: "%"; minimum: 0; maximum: 100; step: 5; value: root.cfg.carolVolume }
+              SliderRow { visible: root.cfg.carols || root.cfg.album; label: strings.t("panel.carolVolume"); key: "carolVolume"; unit: "%"; minimum: 0; maximum: 100; step: 5; value: root.cfg.carolVolume }
+            }
+
+            Header { text: strings.t("panel.album") }
+            Column {
+              width: parent.width
+              spacing: Style.space(10)
+              Item {
+                visible: root.albumReady
+                width: parent.width
+                implicitHeight: albumCover.height
+                Image {
+                  id: albumCover
+                  width: Style.space(96); height: width
+                  source: root.albumReady ? "file://" + root.albumDir + "/cover.jpg" : ""
+                  sourceSize.width: 256; sourceSize.height: 256
+                  fillMode: Image.PreserveAspectCrop
+                  asynchronous: true
+                }
+                Column {
+                  anchors.left: albumCover.right; anchors.leftMargin: Style.space(12); anchors.right: parent.right
+                  anchors.verticalCenter: albumCover.verticalCenter
+                  spacing: Style.space(4)
+                  Label { width: parent.width; text: strings.t("panel.albumTitle"); font.bold: true; wrapMode: Text.WordWrap; elide: Text.ElideNone }
+                  Hint { width: parent.width; text: strings.t("panel.albumByline") }
+                  Row {
+                    spacing: Style.space(6)
+                    PanelActionButton {
+                      iconText: "\uf02d" // Font Awesome book: liner notes
+                      tooltipText: strings.t("panel.albumNotes")
+                      foreground: root.bar ? root.bar.foreground : Commons.Color.foreground
+                      fontFamily: root.bar ? root.bar.fontFamily : Style.font.family
+                      onClicked: Quickshell.execDetached(["xdg-open", "file://" + root.albumDir + "/booklet.html"])
+                    }
+                    PanelActionButton {
+                      iconText: "\uf07c" // Font Awesome folder-open: the album folder
+                      tooltipText: strings.t("panel.albumFolder")
+                      foreground: root.bar ? root.bar.foreground : Commons.Color.foreground
+                      fontFamily: root.bar ? root.bar.fontFamily : Style.font.family
+                      onClicked: Quickshell.execDetached(["xdg-open", root.albumDir])
+                    }
+                  }
+                }
+              }
+              Hint { width: parent.width; text: strings.t(root.albumReady ? "panel.albumHint" : "panel.albumGetHint") }
+              SwitchRow { visible: root.albumReady; label: strings.t("panel.albumOn"); key: "album"; checked: root.cfg.album }
+              // The carol volume slider lives with the village; without a village, show it here.
+              SliderRow { visible: root.albumReady && root.cfg.album && !(root.cfg.village && root.cfg.settle !== "off"); label: strings.t("panel.carolVolume"); key: "carolVolume"; unit: "%"; minimum: 0; maximum: 100; step: 5; value: root.cfg.carolVolume }
+              Item {
+                visible: !root.albumReady
+                width: parent.width
+                implicitHeight: Math.max(getLabel.implicitHeight, getButton.implicitHeight)
+                Label {
+                  id: getLabel
+                  anchors.left: parent.left; anchors.right: getButton.left; anchors.rightMargin: Style.space(8); anchors.verticalCenter: parent.verticalCenter
+                  text: root.albumBusy ? strings.t("panel.albumDownloading") : root.albumError !== "" ? root.albumError : strings.t("panel.albumDownload")
+                  wrapMode: Text.WordWrap; elide: Text.ElideNone
+                }
+                PanelActionButton {
+                  id: getButton
+                  anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                  iconText: "\uf019" // Font Awesome download
+                  tooltipText: strings.t("panel.albumDownload")
+                  foreground: root.bar ? root.bar.foreground : Commons.Color.foreground
+                  fontFamily: root.bar ? root.bar.fontFamily : Style.font.family
+                  enabled: !root.albumBusy
+                  onClicked: root.getAlbum()
+                }
+              }
             }
           }
 

@@ -164,8 +164,14 @@ ShellRoot {
   // choir (`carolBusy`), gathers its elves, then asks for the music; when the
   // song ends, `carolEnded` sends everyone home. `carolRequest` bumps on the
   // "sing now" IPC so a village starts one straight away.
-  readonly property var carolFiles: ["carols/carol1.mp3", "carols/carol2.mp3", "carols/carol3.mp3"]
-  property int carolIndex: Math.floor(Math.random() * 3)
+  // The three original carols, then a chorus from each song on the village
+  // album (album01..album12, cut by tools/album_excerpts.py).
+  readonly property var carolFiles: {
+    var f = ["carols/carol1.mp3", "carols/carol2.mp3", "carols/carol3.mp3"]
+    for (var i = 1; i <= 12; i++) f.push("carols/album" + (i < 10 ? "0" : "") + i + ".mp3")
+    return f
+  }
+  property int carolIndex: Math.floor(Math.random() * 15)
   property bool carolBusy: false
   property bool carolPlaying: false
   property int carolRequest: 0
@@ -191,7 +197,7 @@ ShellRoot {
   signal statsRequest()
   property var statsOut: []
   property string visitReply: "no window"
-  function claimCarol() { if (root.carolBusy) return false; root.carolBusy = true; return true }
+  function claimCarol() { if (root.carolBusy || root.albumOn) return false; root.carolBusy = true; return true }
   function playCarol() {
     carolPlayer.source = Qt.resolvedUrl(root.carolFiles[root.carolIndex])
     root.carolIndex = (root.carolIndex + 1) % root.carolFiles.length
@@ -212,9 +218,58 @@ ShellRoot {
   }
   onSnowingChanged: if (!snowing && root.carolBusy) root.finishCarol()
 
+  // ---- the village album ---------------------------------------------------
+  // Twelve full-length songs, downloaded separately (album/get-album.sh) into
+  // the data directory. With the "album" setting on, mpv plays them in order,
+  // on a loop, while it snows: no window, and the bar's media controls see it
+  // through mpv-mpris. It runs as its own user unit, tied to the overlay's, so
+  // it stops with the snow. The tree carols wait while it plays.
+  readonly property string albumDir: (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share") + "/terminal-snow/album"
+  readonly property string albumUnit: "terminal-snow-album.service"
+  property var albumList: []
+  readonly property bool albumWanted: root.config.album
+  readonly property bool albumOn: root.snowing && root.albumWanted && root.albumList.length > 0
+  onAlbumWantedChanged: if (albumWanted) albumFile.reload()
+  FileView {
+    id: albumFile
+    path: root.albumDir + "/album.json"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: root.albumList = Model.albumTracks(albumFile.text())
+    onLoadFailed: root.albumList = []
+  }
+  function albumStart() {
+    // File names are checked by Model.albumTracks (NN-slug.mp3 only).
+    var files = root.albumList.map(function(t) { return root.albumDir + "/" + t.file })
+    albumCtl.command = ["sh", "-c",
+      "systemctl --user is-active --quiet \"$1\" && exit 0; systemctl --user reset-failed \"$1\" 2>/dev/null; " +
+      "command -v mpv >/dev/null || { echo 'terminal-snow album: mpv not found' >&2; exit 1; }; " +
+      "u=$1; v=$2; shift 2; exec systemd-run --user --quiet --collect --unit=\"$u\" --description='Terminal Snow village album' " +
+      "-p PartOf=terminal-snow-overlay.service -p Nice=5 " +
+      "mpv --no-video --force-window=no --no-terminal --loop-playlist=inf --volume=\"$v\" -- \"$@\"",
+      "sh", root.albumUnit, String(root.config.carolVolume)].concat(files)
+    albumCtl.running = true
+  }
+  function albumStop() { Quickshell.execDetached(["systemctl", "--user", "stop", root.albumUnit]) }
+  onAlbumOnChanged: {
+    if (albumOn) { if (root.carolBusy) root.finishCarol(); root.albumStart() }
+    else root.albumStop()
+  }
+  Process {
+    id: albumCtl
+    stderr: StdioCollector { onStreamFinished: if (text.trim() !== "") console.warn(text.trim()) }
+  }
+  Component.onDestruction: if (root.albumOn) root.albumStop()
+  // A restart of the overlay unit restarts the album unit too (PartOf); once
+  // settings and the song list have loaded, stop it if it shouldn't be playing.
+  Timer { interval: 4000; running: true; onTriggered: if (!root.albumOn) root.albumStop() }
+
   IpcHandler {
     target: "terminal-snow"
-    function carol(): string { root.carolRequest++; return root.carolBusy ? "busy" : "ok" }
+    function carol(): string { if (root.albumOn) return "album playing"; root.carolRequest++; return root.carolBusy ? "busy" : "ok" }
+    // The village album: "on" if mpv is playing it (control it from the bar).
+    function album(): string { return root.albumOn ? "on" : root.albumList.length ? "album off" : "album not downloaded" }
     function stopCarol(): string { root.finishCarol(); return "ok" }
     // Make the elves do something now: chat gym snowman angel sweep ladder.
     function elves(kind: string): string { root.elfReply = "no village"; root.elfRequest(kind); return root.elfReply }

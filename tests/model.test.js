@@ -1,7 +1,7 @@
 // Run: node tests/model.test.js
 const fs = require("fs"), path = require("path"), assert = require("assert")
 const src = fs.readFileSync(path.join(__dirname, "..", "overlay", "Model.js"), "utf8").replace(/^\.pragma library\s*/, "")
-const M = new Function(src + "; return { LEVELS, PRESETS, DEFAULT_CLASSES, normalizeLevel, nextLevel, preset, compilePatterns, matches, panesFor, windAngle, parseHex, clampInt, oneOf, buildConfig, decodeLedges, parseCursor }")()
+const M = new Function(src + "; return { LEVELS, PRESETS, DEFAULT_CLASSES, normalizeLevel, nextLevel, preset, compilePatterns, matches, panesFor, windAngle, parseHex, clampInt, oneOf, buildConfig, decodeLedges, parseCursor, albumTracks }")()
 
 const pats = M.compilePatterns(M.DEFAULT_CLASSES)
 assert(M.matches(pats, "foot"))
@@ -78,4 +78,17 @@ assert.strictEqual(M.decodeLedges("x".repeat(1000000)), null)
 const sp = M.panesFor([{ address: "0x9", stableId: "1800000b", class: "foot", workspace: { id: 2 }, at: [1920, 0], size: [5, 5] },
                        { address: "0xa", stableId: "1; rm", class: "foot", workspace: { id: 2 }, at: [1920, 0], size: [5, 5] }], mon, pats)
 assert.strictEqual(sp[0].stableId, "1800000b"); assert.strictEqual(sp[1].stableId, "")
+
+// the village album
+assert.strictEqual(M.buildConfig({}, null).album, false)
+assert.strictEqual(M.buildConfig({ album: "yes" }, null).album, false)
+assert.strictEqual(M.buildConfig({ album: true }, null).album, true)
+assert.deepStrictEqual(M.albumTracks(JSON.stringify({ tracks: [
+  { file: "01-sweep-the-deep-drift.mp3", title: "Sweep the Deep Drift" },
+  { file: "../../etc/passwd" }, { file: "02-x.wav" }, { file: "/abs/03-y.mp3" }, null,
+  { file: "04-no-title.mp3" }] })),
+  [{ file: "01-sweep-the-deep-drift.mp3", title: "Sweep the Deep Drift" }, { file: "04-no-title.mp3", title: "04-no-title.mp3" }])
+assert.deepStrictEqual(M.albumTracks("not json"), [])
+assert.deepStrictEqual(M.albumTracks(undefined), [])
+
 console.log("ok")
