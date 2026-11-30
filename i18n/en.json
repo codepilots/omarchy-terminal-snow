@@ -160,5 +160,22 @@
   "panel.albumStop": "Stop",
   "panel.albumPlaying": "Playing:",
   "panel.albumPaused": "Paused:",
-  "panel.albumStopped": "Press play, or pick a song"
+  "panel.albumStopped": "Press play, or pick a song",
+  "panel.albumPlayback": "Playback",
+  "panel.phone": "Send to a phone",
+  "panel.phoneHint": "iPhone or Android with the free LocalSend app open on the same Wi-Fi, or an Android phone plugged in by USB for file transfer.",
+  "panel.phoneSearching": "Looking for phones…",
+  "panel.phoneFind": "Look for phones",
+  "panel.phoneCancel": "Stop sending",
+  "panel.phoneSend": "Send the album (12 songs and the cover, 62 MB)",
+  "panel.phoneLocalSend": "Wi-Fi · LocalSend",
+  "panel.phoneUsb": "USB · file transfer",
+  "panel.phoneNone": "No phones found. Open LocalSend on the phone (same Wi-Fi network), or plug in an Android phone and choose File transfer, then look again.",
+  "panel.phoneStarting": "Sending to %1…",
+  "panel.phoneAccept": "Tap Accept on the phone.",
+  "panel.phoneProgress": "Sending %1 of %2…",
+  "panel.phoneDone": "Sent. On an iPhone it's in Files › On My iPhone › LocalSend; on Android, in Downloads.",
+  "panel.phoneDoneUsb": "Sent to %1 on the phone.",
+  "panel.phoneFailed": "Not sent:",
+  "panel.phoneStopped": "Stopped."
 }

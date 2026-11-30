@@ -86,6 +86,8 @@ Panel {
       return JSON.stringify({ room: panel.availableCardHeight, cap: Style.space(980), width: panel.contentWidth,
         inset: panel.verticalContentInset, total: panel.loadedContentHeight, pages: root.pageH })
     }
+    // Look for phones to send the album to (results appear on the Album tab).
+    function phones(): string { root.findPhones(); return root.phoneSearching ? "searching" : "busy" }
     function page(name: string): string {
       if (["snow", "drifts", "extras", "village", "album", "animals", "windows"].indexOf(name) < 0) return "pages: snow drifts extras village album animals windows"
       root.page = name
@@ -99,6 +101,67 @@ Panel {
   readonly property bool albumOn: !!root.service && root.service.albumActive
   readonly property string albumArt: root.albumOn && root.service.albumPos >= 0 && root.service.albumPos < root.service.albumList.length
     ? root.service.albumList[root.service.albumPos].art : ""
+  // ---- send the album to a phone (album/send-to-phone.py) ----
+  readonly property string phoneScript: String(Qt.resolvedUrl("album/send-to-phone.py")).replace(/^file:\/\//, "")
+  property var phones: []
+  property bool phoneSearching: false
+  property bool phoneSearched: false
+  property string phoneSending: ""      // id of the phone being sent to
+  property string phoneStatus: ""
+  function findPhones() {
+    if (root.phoneSearching || root.phoneSending !== "") return
+    root.phones = []
+    root.phoneStatus = ""
+    root.phoneSearching = true
+    phoneList.running = true
+  }
+  function sendToPhone(phone) {
+    if (root.phoneSending !== "" || !phone) return
+    root.phoneSending = phone.id
+    root.phoneStatus = strings.t("panel.phoneStarting").replace("%1", phone.name)
+    phoneSend.command = ["python3", root.phoneScript, "send", phone.id]
+    phoneSend.running = true
+  }
+  function phoneLine(line) {
+    var m
+    try { m = JSON.parse(line) } catch (e) { return null }
+    return m && typeof m === "object" ? m : null
+  }
+  Process {
+    id: phoneList
+    command: ["python3", root.phoneScript, "list"]
+    stdout: SplitParser {
+      onRead: function(line) {
+        var m = root.phoneLine(line)
+        if (!m) return
+        if (m.error) { root.phoneStatus = String(m.error); return }
+        if (m.id && (m.type === "mobile" || m.kind === "usb")) root.phones = root.phones.concat([m])
+      }
+    }
+    onExited: {
+      root.phoneSearching = false
+      root.phoneSearched = true
+      if (root.phones.length === 0 && root.phoneStatus === "") root.phoneStatus = strings.t("panel.phoneNone")
+    }
+  }
+  Process {
+    id: phoneSend
+    stdout: SplitParser {
+      onRead: function(line) {
+        var m = root.phoneLine(line)
+        if (!m) return
+        if (m.error) root.phoneStatus = strings.t("panel.phoneFailed") + " " + String(m.error)
+        else if (m.status === "waiting") root.phoneStatus = strings.t("panel.phoneAccept")
+        else if (m.progress) root.phoneStatus = strings.t("panel.phoneProgress").replace("%1", m.progress).replace("%2", m.of)
+        else if (m.done) root.phoneStatus = m.where ? strings.t("panel.phoneDoneUsb").replace("%1", m.where) : strings.t("panel.phoneDone")
+      }
+    }
+    onExited: function(code) {
+      if (code !== 0 && root.phoneStatus.indexOf(strings.t("panel.phoneFailed")) !== 0) root.phoneStatus = strings.t("panel.phoneStopped")
+      root.phoneSending = ""
+    }
+  }
+
   readonly property string albumScript: String(Qt.resolvedUrl("album/get-album.sh")).replace(/^file:\/\//, "")
   property bool albumReady: false
   property bool albumBusy: false
@@ -772,6 +835,61 @@ Panel {
                 }
               }
 
+              // Send to a phone: LocalSend over Wi-Fi (iPhone or Android), or Android over USB.
+              Header { text: strings.t("panel.phone") }
+              Item {
+                width: parent.width
+                implicitHeight: Math.max(phoneHint.implicitHeight, phoneFind.implicitHeight)
+                Hint {
+                  id: phoneHint
+                  anchors.left: parent.left; anchors.right: phoneFind.left; anchors.rightMargin: Style.space(8)
+                  anchors.verticalCenter: parent.verticalCenter
+                  text: root.phoneSearching ? strings.t("panel.phoneSearching") : strings.t("panel.phoneHint")
+                }
+                PanelActionButton {
+                  id: phoneFind
+                  anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                  iconText: root.phoneSending !== "" ? "\uf00d" : "\uf002" // xmark (cancel) / magnifying glass
+                  tooltipText: root.phoneSending !== "" ? strings.t("panel.phoneCancel") : strings.t("panel.phoneFind")
+                  foreground: root.fg; fontFamily: root.bar ? root.bar.fontFamily : Style.font.family
+                  enabled: !root.phoneSearching
+                  onClicked: root.phoneSending !== "" ? (phoneSend.running = false) : root.findPhones()
+                }
+              }
+              Repeater {
+                model: root.phones
+                delegate: Item {
+                  id: phoneRow
+                  required property var modelData
+                  width: parent ? parent.width : 0
+                  implicitHeight: Math.max(phoneName.implicitHeight + phoneKind.implicitHeight, phoneGo.implicitHeight) + Style.space(4)
+                  Label {
+                    id: phoneName
+                    anchors.left: parent.left; anchors.leftMargin: Style.space(6)
+                    anchors.right: phoneGo.left; anchors.rightMargin: Style.space(8)
+                    anchors.top: parent.top
+                    text: (modelData.kind === "usb" ? "\uf287  " : "\uf3cd  ") + modelData.name   // usb / mobile
+                  }
+                  Hint {
+                    id: phoneKind
+                    anchors.left: phoneName.left; anchors.right: phoneName.right; anchors.top: phoneName.bottom
+                    text: modelData.kind === "usb" ? strings.t("panel.phoneUsb") : strings.t("panel.phoneLocalSend") + (modelData.model ? " · " + modelData.model : "")
+                  }
+                  PanelActionButton {
+                    id: phoneGo
+                    anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                    iconText: "\uf1d8" // paper-plane
+                    tooltipText: strings.t("panel.phoneSend")
+                    foreground: root.fg; fontFamily: root.bar ? root.bar.fontFamily : Style.font.family
+                    bordered: true
+                    enabled: root.phoneSending === "" && !root.phoneSearching
+                    onClicked: root.sendToPhone(phoneRow.modelData)
+                  }
+                }
+              }
+              Hint { visible: root.phoneStatus !== ""; width: parent.width; text: root.phoneStatus; color: root.fg }
+
+              Header { text: strings.t("panel.albumPlayback") }
               SliderRow { label: strings.t("panel.albumVolume"); key: "albumVolume"; unit: "%"; minimum: 0; maximum: 100; step: 5; value: root.cfg.albumVolume }
               SwitchRow { label: strings.t("panel.albumOn"); key: "album"; checked: root.cfg.album }
               Hint { width: parent.width; text: strings.t("panel.albumHint") }

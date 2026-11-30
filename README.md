@@ -54,6 +54,7 @@ Disabling or removing the plugin stops the overlay within a few seconds. The ove
 - **Which windows:** only windows whose class matches the Windows tab list are captured. The default list covers foot, Alacritty, kitty, Ghostty and Omarchy's TUIs.
 - **Mouse pointer:** the snow blower reads the pointer position from Hyprland's socket, and only while the blower is on.
 - **Friends' names:** the names the elves gossip about are a setting, kept in your `shell.json`.
+- **Send to a phone only talks to your local network when you ask.** The search button sends one LocalSend announcement to the multicast group and one request to each address on your local /24 network (not the tailnet), and lists the phones that answer. Nothing is sent until you pick a phone and it accepts.
 - **The village album is the only download, and only on request.** Nothing is fetched until you click Download on the Album tab (or run `album/get-album.sh`). It then fetches twelve MP3s plus cover art, lyrics and liner notes, about 66 MB, from this plugin's GitHub release with `curl`. Each file is checked against the SHA-256 in `album/album.json` before it is used. They go in `~/.local/share/terminal-snow/album`. To delete them, run `album/get-album.sh --remove`.
 
 ## Control
@@ -77,6 +78,13 @@ The elves have an album: *Terminal Snow Village*, twelve songs and an hour long,
 2. Press play, or click a song to play from there.
 
 The Album tab has the cover (it follows the song that's playing), play/pause, previous, next and stop, the twelve songs with their lengths, and its own volume. The book button opens the album booklet (`booklet.html`: liner notes, art and lyrics, offline) in your browser; `NOTES.md` and `LYRICS.md` sit beside it.
+
+**Send to a phone** (on the Album tab) copies the 12 songs (art and lyrics embedded) and the cover to a phone:
+
+- **iPhone or Android, over Wi-Fi:** open the free [LocalSend](https://localsend.org) app on the phone, on the same network, and click the search button. Pick the phone, then tap Accept on it. On an iPhone the songs land in Files › On My iPhone › LocalSend; on Android, in Downloads. The plugin speaks LocalSend's open protocol itself (`album/send-to-phone.py`, Python standard library only), so the laptop doesn't need the LocalSend app. It finds phones by LocalSend's multicast announcement and by asking each address on your local /24 network on port 53317. The phone's self-signed certificate is pinned between finding it and sending.
+- **Android over USB:** plug it in, unlock it and choose File transfer; the songs go to Music/Terminal Snow Village through GIO (gvfs-mtp).
+
+iPhones can't take music over USB without Apple's own sync, so for an iPhone it's LocalSend.
 
 The songs play in order, on a loop, in `mpv` with no window, as the user unit `terminal-snow-album.service`. So they also show in the bar's media controls, with each song's title and art, and keep playing across shell restarts. Play it whenever you like: it doesn't need the snow. To have it start with the snow instead, turn on "Start the album when the snow starts"; then it also stops when the snow stops. The tree carols wait while the album plays.
 
@@ -115,7 +123,7 @@ Expect roughly 20–65% of one CPU core while it snows, less while you're typing
 | `i18n/en.json` | Panel strings |
 | `tools/el.py` | Development only: the ElevenLabs helper that made the original carol plans (lyrics and styles). It reads the key from `ELEVENLABS_API_KEY` (or `ELEVENLABS_OP_REF` with the 1Password CLI). Nothing shipped is made with it now. |
 | `tools/acestep_carols.py` | Development only: renders the carols with ACE-Step 1.5 on a local GPU from `overlay/carols/*.plan.json` (run from an ACE-Step checkout; see the script's header). |
-| `album/` | `album.json` (song list, sizes, SHA-256s, release URL) and `get-album.sh`, which downloads and checks the full album |
+| `album/` | `album.json` (song list, sizes, SHA-256s, release URL), `get-album.sh`, which downloads and checks the full album, and `send-to-phone.py`, which sends it to a phone (LocalSend or Android USB) |
 | `tools/album_art.py`, `tools/album_booklet.py` | Development only: generate the album artwork through OpenRouter (`OPENROUTER_API_KEY`, `ART_MODEL=openai/gpt-image-2`), then set the cover title, write `booklet.html`, `NOTES.md` and `LYRICS.md`, tag the MP3s (art, lyrics) and refresh `album/album.json` |
 | `tools/album_excerpts.py` | Development only: levels the rendered album, cuts the 30 s chorus excerpts (`overlay/carols/albumNN.mp3`), encodes the full songs for the release and writes `album/album.json` |
 | `tools/sao.py` | Development only: renders the sound effects with Stable Audio Open on a local GPU (`sao.py <model dir> <out dir> [names]`, needs `diffusers`). |
