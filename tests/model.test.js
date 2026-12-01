@@ -106,3 +106,8 @@ for (const bad of [undefined, null, "", "/", "relative/dir", "/run/../tmp", "/ru
   assert.strictEqual(M.runtimeFile(bad, "terminal-snow-event"), "", "unusable dir " + JSON.stringify(bad))
 assert.strictEqual(M.runtimeFile("/run/user/1000", "../x"), "")
 assert.strictEqual(M.runtimeFile("/run/user/1000", "a/b"), "")
+
+// a neighbour that isn't a base (cut by the cap in ledges.py) is dropped
+const dang = M.decodeLedges(JSON.stringify({ w: 4, h: 3, bases: [5, 6], nbL: [-1, 9], nbR: [6, 7] }))
+assert.deepStrictEqual(dang.nbL, [-1, -1])
+assert.deepStrictEqual(dang.nbR, [6, -1])

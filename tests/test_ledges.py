@@ -73,4 +73,22 @@ try:
     L.main(["--toplevel", "1; rm -rf ~", "--ppm", "/dev/null"]); raise AssertionError
 except SystemExit as e:
     assert "bad toplevel" in str(e)
+# a dense screen with more ledge cells than the 40000 cap: every kept
+# neighbour must itself be a kept base, and the output must fit decodeLedges
+W2, H2 = 960, 540
+px2 = bytearray([16, 16, 20] * (W2 * H2))
+for y in range(1, H2, 3):
+    for x in (x for x in range(W2) if x % 8 != 7):
+        px2[(y * W2 + x) * 3:(y * W2 + x) * 3 + 3] = b"\xdc\xdc\xdc"
+with tempfile.NamedTemporaryFile(suffix=".ppm") as f:
+    f.write(b"P6\n%d %d\n255\n" % (W2, H2) + bytes(px2)); f.flush()
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        L.main(["--toplevel", "abc123", "--ppm", f.name, "--bridge", "0"])
+text = buf.getvalue()
+d = json.loads(text)
+assert len(d["bases"]) == 40000, len(d["bases"])
+kept = set(d["bases"])
+assert all(v == -1 or v in kept for v in d["nbL"] + d["nbR"]), "dangling neighbour after the cap"
+assert len(text) <= 1200000, len(text)
 print("ok")

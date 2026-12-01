@@ -209,6 +209,11 @@ def main(argv=None):
     bases, nbl, nbr = drift_structure(runs, w, h)
     under = ink_below(hold, w, h, bases)
     cap = 40000
+    if len(bases) > cap:
+        # neighbours must be kept bases too, or snow flows into dropped cells
+        keep = set(bases[:cap])
+        nbl = [v if v in keep else -1 for v in nbl[:cap]]
+        nbr = [v if v in keep else -1 for v in nbr[:cap]]
     print(json.dumps({"w": w, "h": h, "bases": bases[:cap], "nbL": nbl[:cap], "nbR": nbr[:cap],
                       "under": under[:cap], "line": line_height(hold, w, h)},
                      separators=(",", ":")))

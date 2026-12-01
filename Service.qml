@@ -27,7 +27,7 @@ Item {
 
   readonly property string statePath: (Quickshell.env("XDG_STATE_HOME")
     || Quickshell.env("HOME") + "/.local/state") + "/terminal-snow.json"
-  readonly property string overlayDir: String(Qt.resolvedUrl("overlay")).replace(/^file:\/\//, "")
+  readonly property string overlayDir: decodeURIComponent(String(Qt.resolvedUrl("overlay")).replace(/^file:\/\//, ""))
 
   function rgbOf(c) { return [Math.round(c.r * 255), Math.round(c.g * 255), Math.round(c.b * 255)] }
   readonly property var themeRgb: ({
@@ -49,7 +49,8 @@ Item {
     if (!root.loaded) return
     stateFile.setText(JSON.stringify({
       snowing: root.snowing, level: root.level, settings: root.settings, themeRgb: root.themeRgb,
-      albumPlaying: root.albumActive && !root.albumPaused
+      albumPlaying: root.albumActive && !root.albumPaused,
+      albumBySnow: root.albumActive && root.albumBySnow
     }) + "\n")
   }
   onThemeRgbChanged: save()
@@ -66,6 +67,10 @@ Item {
           var s = JSON.parse(raw)
           root.snowing = s.snowing === true
           root.level = Model.normalizeLevel(s.level)
+          root.albumBySnowSaved = s.albumBySnow === true
+          // The last settings, until the bar widget sends the current ones
+          // (configure): the album must not follow the snow on defaults.
+          if (s.settings && typeof s.settings === "object" && !Array.isArray(s.settings)) root.settings = s.settings
         } catch (e) {}
       }
       root.loaded = true
@@ -121,9 +126,13 @@ Item {
   onLoadedChanged: { applyOverlay(); if (loaded) albumProbe.running = true }
 
   // Disabled or removed: stop the overlay, unless a reloaded copy of this
-  // service is still answering a few seconds later.
+  // service is still answering a few seconds later. The album keeps playing
+  // through a disable or a slow shell restart, but not once the plugin's
+  // files are gone (removed), or it would loop with nothing to stop it.
   Component.onDestruction: Quickshell.execDetached(["sh", "-c",
-    "sleep 4; omarchy-shell " + "io.github.codepilots.terminal-snow status >/dev/null 2>&1 || systemctl --user stop " + root.unit])
+    "sleep 4; omarchy-shell io.github.codepilots.terminal-snow status >/dev/null 2>&1 && exit 0; " +
+    "systemctl --user stop \"$1\"; [ -d \"$3\" ] || systemctl --user stop \"$2\"",
+    "sh", root.unit, root.albumUnit, root.overlayDir])
 
   Process { id: control; onExited: probe.running = true }
 
@@ -163,6 +172,12 @@ Item {
   property bool albumPaused: false
   property int albumPos: -1
   property bool albumBySnow: false
+  // A player from before a shell restart may still be running: nothing may
+  // start or stop the album for the snow until albumProbe has looked, and a
+  // player the snow started is still the snow's afterwards (albumBySnowSaved).
+  property bool albumProbed: false
+  property bool albumBySnowSaved: false
+  onAlbumBySnowChanged: save()
   readonly property bool albumWithSnow: root.settings && root.settings.album === true
   readonly property int albumVolume: Model.clampInt(root.settings ? root.settings.albumVolume : undefined, 0, 100, 60)
   readonly property string albumNow: albumPos >= 0 && albumPos < albumList.length ? albumList[albumPos].title : ""
@@ -229,7 +244,7 @@ Item {
     albumSock.flush()
   }
   function albumFollowSnow() {
-    if (!root.loaded) return
+    if (!root.loaded || !root.albumProbed) return
     if (root.snowing && root.albumWithSnow && !root.albumActive && root.albumList.length) {
       root.albumPlay(0); root.albumBySnow = true
     } else if ((!root.snowing || !root.albumWithSnow) && root.albumBySnow) {
@@ -288,9 +303,12 @@ Item {
     command: ["systemctl", "--user", "is-active", "--quiet", root.albumUnit]
     onExited: function(code) {
       var was = root.albumActive
+      var first = !root.albumProbed
+      if (first && code === 0) root.albumBySnow = root.albumBySnowSaved
       root.albumActive = code === 0
+      root.albumProbed = true
       if (root.albumActive && !albumSock.connected) albumConnect.restart()
-      if (!was && !root.albumActive) root.albumFollowSnow()
+      if (first || (!was && !root.albumActive)) root.albumFollowSnow()
     }
   }
 }

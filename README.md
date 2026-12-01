@@ -45,7 +45,7 @@ omarchy plugin remove io.github.codepilots.terminal-snow
 rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/terminal-snow.json"   # optional: saved on/off state
 ```
 
-Disabling or removing the plugin stops the overlay within a few seconds. The overlay runs as a transient systemd user unit, `terminal-snow-overlay.service`, created with `systemd-run` when you switch the snow on. No unit file is written, so nothing is left in `~/.config/systemd`. The plugin only changes its own entry in `shell.json`, and only when you change a setting.
+Disabling or removing the plugin stops the overlay within a few seconds. The album, if it's playing, stops when you remove the plugin; after a disable it keeps playing until you stop it from the bar's media controls (or `systemctl --user stop terminal-snow-album.service`). The overlay runs as a transient systemd user unit, `terminal-snow-overlay.service`, created with `systemd-run` when you switch the snow on. No unit file is written, so nothing is left in `~/.config/systemd`. The plugin only changes its own entry in `shell.json`, and only when you change a setting.
 
 ## Privacy and permissions
 
@@ -55,7 +55,7 @@ Disabling or removing the plugin stops the overlay within a few seconds. The ove
 - **Mouse pointer:** the snow blower reads the pointer position from Hyprland's socket, and only while the blower is on.
 - **Friends' names:** the names the elves gossip about are a setting, kept in your `shell.json`.
 - **Send to a phone only talks to your local network when you ask.** The search button sends one LocalSend announcement to the multicast group and one request to each address on your local /24 network (not the tailnet), and lists the phones that answer. Nothing is sent until you pick a phone and it accepts.
-- **The village album is the only download, and only on request.** Nothing is fetched until you click Download on the Album tab (or run `album/get-album.sh`). It then fetches twelve MP3s plus cover art, lyrics and liner notes, about 66 MB, from this plugin's GitHub release with `curl`. Each file is checked against the SHA-256 in `album/album.json` before it is used. They go in `~/.local/share/terminal-snow/album`. To delete them, run `album/get-album.sh --remove`.
+- **The village album is the only download, and only on request.** Nothing is fetched until you click Download on the Album tab (or run `album/get-album.sh`). It then fetches twelve MP3s plus cover art, lyrics and liner notes, about 66 MB, from this plugin's GitHub release with `curl`, over HTTPS only. Each file is checked against the size and SHA-256 in `album/album.json` before it is used, and a download that runs past its expected size, stalls, or is redirected off HTTPS is stopped and deleted. `album.json` ships with the plugin's code, so a swapped file on the release or in transit is rejected. They go in `~/.local/share/terminal-snow/album`. To delete them, run `album/get-album.sh --remove`.
 
 ## Control
 
@@ -101,7 +101,7 @@ source ~/.config/omarchy/plugins/io.github.codepilots.terminal-snow/hooks/termin
 source ~/.config/omarchy/plugins/io.github.codepilots.terminal-snow/hooks/terminal-snow.fish
 ```
 
-- **What counts:** only commands that run for at least 3 seconds. Set `TERMINAL_SNOW_MIN_SECONDS` to change that.
+- **What counts:** only commands that run for at least 3 seconds (bash needs 4.4 or later; the bash hook times commands through `PS0`, so a prompt theme that replaces `PS0` after it turns the bash timing off). Set `TERMINAL_SNOW_MIN_SECONDS` to change that.
 - **How it works:** the hook writes one line, the time, `ok` or `fail`, and the duration, to `$XDG_RUNTIME_DIR/terminal-snow-event`. Nothing else is recorded, and no extra process is started per command. It writes only inside that private runtime directory (it must be yours), never follows a symlink, and does nothing if `XDG_RUNTIME_DIR` isn't set.
 - **To stop it:** turn off "Cheer commands" on the Village tab, or remove the line from your shell config.
 
@@ -127,7 +127,7 @@ Expect roughly 20–65% of one CPU core while it snows, less while you're typing
 | `tools/album_art.py`, `tools/album_booklet.py` | Development only: generate the album artwork through OpenRouter (`OPENROUTER_API_KEY`, `ART_MODEL=openai/gpt-image-2`), then set the cover title, write `booklet.html`, `NOTES.md` and `LYRICS.md`, tag the MP3s (art, lyrics) and refresh `album/album.json` |
 | `tools/album_excerpts.py` | Development only: levels the rendered album, cuts the 30 s chorus excerpts (`overlay/carols/albumNN.mp3`), encodes the full songs for the release and writes `album/album.json` |
 | `tools/sao.py` | Development only: renders the sound effects with Stable Audio Open on a local GPU (`sao.py <model dir> <out dir> [names]`, needs `diffusers`). |
-| `tests/` | Node tests for the JS models, a Python test for the ledge helper, a shell test for the command hooks |
+| `tests/` | Node tests for the JS models, a Python test for the ledge helper, a shell test for the command hooks, and mock-server tests for the album download and the phone search |
 
 ## Development
 
@@ -135,6 +135,8 @@ Expect roughly 20–65% of one CPU core while it snows, less while you're typing
 for t in tests/*.test.js; do node "$t"; done
 python3 -B tests/test_ledges.py
 bash tests/test_hooks.sh
+python3 -B tests/test_send_to_phone.py   # local mock peers only
+python3 -B tests/test_get_album.py       # local HTTPS mock only
 omarchy plugin validate .
 ```
 

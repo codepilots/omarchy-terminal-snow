@@ -28,7 +28,7 @@ openssl in ${XDG_STATE_HOME:-~/.local/state}/terminal-snow/ (key mode 600). iPho
 `usb` is Android only.
 """
 import concurrent.futures as cf
-import hashlib, http.client, ipaddress, json, os, re, secrets, socket, ssl, struct, subprocess, sys, time, urllib.parse
+import hashlib, http.client, ipaddress, json, os, re, secrets, socket, ssl, struct, subprocess, sys, threading, time, urllib.parse
 
 ALBUM = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "terminal-snow", "album")
 GROUP, PORT = "224.0.0.167", 53317
@@ -90,36 +90,57 @@ def tls():
 
 
 def local_nets():
-    """(own addresses, private /24 networks) from `ip -4 -o addr`."""
-    own, nets = set(), set()
+    """(own addresses, private networks to sweep (at most /22), the same
+    networks at their real size) from `ip -4 -o addr`."""
+    own, nets, lans = set(), set(), set()
     try:
         txt = subprocess.run(["ip", "-4", "-o", "addr", "show", "scope", "global"], capture_output=True, text=True, timeout=5).stdout
     except Exception:
-        return own, nets
+        return own, nets, lans
     for m in re.finditer(r"inet (\d+\.\d+\.\d+\.\d+)/(\d+)", txt):
         ip = ipaddress.ip_address(m.group(1))
         own.add(str(ip))
         # private LANs only (not the tailnet's 100.64/10), at most a /22 (1022 addresses) each
         if ip.is_private and not ipaddress.ip_address(m.group(1)) in ipaddress.ip_network("100.64.0.0/10"):
             nets.add(ipaddress.ip_network(f"{ip}/{max(22, int(m.group(2)))}", strict=False))
-    return own, nets
+            lans.add(ipaddress.ip_network(f"{ip}/{int(m.group(2))}", strict=False))
+    return own, nets, lans
 
 
 def probe(ip, port=PORT, timeout=0.8):
-    """POST /register over HTTPS; returns (info, cert sha256) or None."""
+    """POST /register over HTTPS; returns (info, cert sha256, port) or None.
+    The whole exchange gets 3 x timeout: a peer that trickles bytes just
+    inside the per-read timeout is cut off by the watchdog."""
+    c = http.client.HTTPSConnection(ip, port, timeout=timeout, context=tls())
+    def cut():
+        s = c.sock
+        try:
+            if s: s.shutdown(socket.SHUT_RDWR)
+        except Exception: pass
+    dog = threading.Timer(3 * timeout, cut)
+    dog.start()
     try:
-        c = http.client.HTTPSConnection(ip, port, timeout=timeout, context=tls())
         c.connect()
         cert = (c.sock.getpeercert(binary_form=True) if c.sock else None) or b""
         c.request("POST", "/api/localsend/v2/register", json.dumps(ME), {"Content-Type": "application/json"})
         r = c.getresponse()
         body = r.read(65536)
-        c.close()
-        if not cert: return None
-        if r.status != 200: return None
-        return json.loads(body), hashlib.sha256(cert).hexdigest()
+        if not cert or r.status != 200: return None
+        info = json.loads(body)
+        if not isinstance(info, dict): return None
+        return info, hashlib.sha256(cert).hexdigest(), port
     except Exception:
         return None
+    finally:
+        dog.cancel()
+        c.close()
+
+
+def announced_port(info):
+    p = info.get("port")
+    if isinstance(p, str) and p.isascii() and p.isdigit() and len(p) <= 5: p = int(p)
+    if not isinstance(p, int) or isinstance(p, bool): return PORT
+    return p if 1 <= p <= 65535 else PORT
 
 
 def listen(seconds, found):
@@ -140,7 +161,7 @@ def listen(seconds, found):
             except socket.timeout: break
             try: info = json.loads(data)
             except ValueError: continue
-            if isinstance(info, dict) and info.get("fingerprint") != ME["fingerprint"]:
+            if isinstance(info, dict) and info.get("fingerprint") != ME["fingerprint"] and len(found) < 64:
                 found.setdefault(ip, info)
     except OSError:
         pass  # port busy (LocalSend itself is running here): the address scan still works
@@ -148,23 +169,30 @@ def listen(seconds, found):
         s.close()
 
 
+def in_nets(ip, nets):
+    try: a = ipaddress.ip_address(ip)
+    except ValueError: return False
+    return any(a in n for n in nets)
+
+
 def find_localsend():
-    own, nets = local_nets()
+    own, nets, lans = local_nets()
     heard = {}
     with cf.ThreadPoolExecutor(256) as ex:
         mc = ex.submit(listen, 2.5, heard)
         hosts = [str(h) for n in nets for h in n.hosts() if str(h) not in own]
         scanned = dict(zip(hosts, ex.map(probe, hosts)))
         mc.result()
-        # devices that only answered the multicast: ask them directly, for the certificate
-        for ip in heard:
-            if ip not in own and not scanned.get(ip):
-                scanned[ip] = probe(ip, int(heard[ip].get("port") or PORT), timeout=2)
+        # devices that only answered the multicast (on one of our LANs): ask
+        # them directly, on the port they announced, for the certificate
+        late = [ip for ip in heard if ip not in own and not scanned.get(ip) and in_nets(ip, lans)]
+        for ip, res in zip(late, ex.map(lambda ip: probe(ip, announced_port(heard[ip]), timeout=2), late)):
+            scanned[ip] = res
     for ip, res in sorted(scanned.items()):
         if not res: continue
-        info, cert = res
+        info, cert, port = res
         if info.get("fingerprint") == ME["fingerprint"]: continue
-        yield {"id": f"localsend:{ip}:{PORT}:{cert}", "kind": "localsend", "name": str(info.get("alias") or ip)[:60],
+        yield {"id": f"localsend:{ip}:{port}:{cert}", "kind": "localsend", "name": str(info.get("alias") or ip)[:60],
                "model": str(info.get("deviceModel") or "")[:40], "type": str(info.get("deviceType") or "")[:20]}
 
 

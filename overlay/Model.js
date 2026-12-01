@@ -230,7 +230,7 @@ function buildConfig(s, themeRgb) {
 
 // Ledge JSON from ledges.py -> { w, h, bases, nbL, nbR } (validated) or null.
 function decodeLedges(text) {
-  if (typeof text !== "string" || text.length === 0 || text.length > 900000) return null
+  if (typeof text !== "string" || text.length === 0 || text.length > 1200000) return null
   var d
   try { d = JSON.parse(text) } catch (e) { return null }
   if (!d || typeof d !== "object") return null
@@ -244,6 +244,11 @@ function decodeLedges(text) {
     if (v !== (v | 0) || v < 0 || v >= n) return null
     if (x !== (x | 0) || x < -1 || x >= n || y !== (y | 0) || y < -1 || y >= n) return null
   }
+  // A neighbour that isn't itself a base (e.g. cut by the size cap) is no neighbour.
+  var isBase = {}
+  for (i = 0; i < b.length; i++) isBase[b[i]] = true
+  l = l.map(function(v) { return v >= 0 && !isBase[v] ? -1 : v })
+  r = r.map(function(v) { return v >= 0 && !isBase[v] ? -1 : v })
   var line = Number(d.line), under = null
   if (Array.isArray(d.under) && d.under.length === b.length) {
     under = d.under.map(function(v) { v = v | 0; return v < 0 ? 0 : v > 12 ? 12 : v })
