@@ -127,13 +127,14 @@ Expect roughly 20–65% of one CPU core while it snows, less while you're typing
 | `tools/album_art.py`, `tools/album_booklet.py` | Development only: generate the album artwork through OpenRouter (`OPENROUTER_API_KEY`, `ART_MODEL=openai/gpt-image-2`), then set the cover title, write `booklet.html`, `NOTES.md` and `LYRICS.md`, tag the MP3s (art, lyrics) and refresh `album/album.json` |
 | `tools/album_excerpts.py` | Development only: levels the rendered album, cuts the 30 s chorus excerpts (`overlay/carols/albumNN.mp3`), encodes the full songs for the release and writes `album/album.json` |
 | `tools/sao.py` | Development only: renders the sound effects with Stable Audio Open on a local GPU (`sao.py <model dir> <out dir> [names]`, needs `diffusers`). |
-| `tests/` | Node tests for the JS models, a Python test for the ledge helper |
+| `tests/` | Node tests for the JS models, a Python test for the ledge helper, a shell test for the command hooks |
 
 ## Development
 
 ```sh
 for t in tests/*.test.js; do node "$t"; done
 python3 -B tests/test_ledges.py
+bash tests/test_hooks.sh
 omarchy plugin validate .
 ```
 
