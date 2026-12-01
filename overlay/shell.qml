@@ -144,7 +144,7 @@ ShellRoot {
   signal terminalEvent(bool ok)
   property string lastEvent: ""
   FileView {
-    path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/terminal-snow-event"
+    path: Model.runtimeFile(Quickshell.env("XDG_RUNTIME_DIR"), "terminal-snow-event")
     watchChanges: true
     printErrors: false
     onFileChanged: reload()

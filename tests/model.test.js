@@ -1,7 +1,7 @@
 // Run: node tests/model.test.js
 const fs = require("fs"), path = require("path"), assert = require("assert")
 const src = fs.readFileSync(path.join(__dirname, "..", "overlay", "Model.js"), "utf8").replace(/^\.pragma library\s*/, "")
-const M = new Function(src + "; return { LEVELS, PRESETS, DEFAULT_CLASSES, normalizeLevel, nextLevel, preset, compilePatterns, matches, panesFor, windAngle, parseHex, clampInt, oneOf, buildConfig, decodeLedges, parseCursor, albumTracks, minSec }")()
+const M = new Function(src + "; return { LEVELS, PRESETS, DEFAULT_CLASSES, normalizeLevel, nextLevel, preset, compilePatterns, matches, panesFor, windAngle, parseHex, clampInt, oneOf, buildConfig, decodeLedges, parseCursor, albumTracks, minSec, runtimeFile }")()
 
 const pats = M.compilePatterns(M.DEFAULT_CLASSES)
 assert(M.matches(pats, "foot"))
@@ -98,3 +98,11 @@ assert.deepStrictEqual(M.albumTracks("not json"), [])
 assert.deepStrictEqual(M.albumTracks(undefined), [])
 
 console.log("ok")
+
+// runtime files live only in XDG_RUNTIME_DIR, never a shared /tmp fallback
+assert.strictEqual(M.runtimeFile("/run/user/1000", "terminal-snow-event"), "/run/user/1000/terminal-snow-event")
+assert.strictEqual(M.runtimeFile("/run/user/1000/", "terminal-snow-album.sock"), "/run/user/1000/terminal-snow-album.sock")
+for (const bad of [undefined, null, "", "/", "relative/dir", "/run/../tmp", "/run/user/1000\n", 42])
+  assert.strictEqual(M.runtimeFile(bad, "terminal-snow-event"), "", "unusable dir " + JSON.stringify(bad))
+assert.strictEqual(M.runtimeFile("/run/user/1000", "../x"), "")
+assert.strictEqual(M.runtimeFile("/run/user/1000", "a/b"), "")

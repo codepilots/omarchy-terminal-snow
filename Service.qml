@@ -157,7 +157,7 @@ Item {
   // with the snow and stops it with the snow; the Album tab plays it any time.
   readonly property string albumDir: (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share") + "/terminal-snow/album"
   readonly property string albumUnit: "terminal-snow-album.service"
-  readonly property string albumSockPath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/terminal-snow-album.sock"
+  readonly property string albumSockPath: Model.runtimeFile(Quickshell.env("XDG_RUNTIME_DIR"), "terminal-snow-album.sock")
   property var albumList: []
   property bool albumActive: false
   property bool albumPaused: false
@@ -183,6 +183,7 @@ Item {
 
   function albumPlay(index) {
     if (!root.albumList.length) return
+    if (root.albumSockPath === "") { console.warn("terminal-snow album: XDG_RUNTIME_DIR is not set"); return }
     var start = Math.max(0, Math.min(root.albumList.length - 1, index | 0))
     // File names are checked by Model.albumTracks (NN-slug.mp3 / .jpg only).
     // Each song gets its art as an external cover file, so mpv-mpris hands

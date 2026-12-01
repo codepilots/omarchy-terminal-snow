@@ -380,6 +380,15 @@ function typingChange(older, prev, next, lineCells) {
 // the album.json the download script left in the data directory; returns the
 // playable tracks as [{ file, title, seconds, art }], keeping only plain "NN-slug.mp3"
 // names so nothing outside that directory can be named.
+// Path of a per-user runtime file (event file, mpv socket): only inside
+// $XDG_RUNTIME_DIR, never a shared fallback like /tmp. "" when unusable.
+function runtimeFile(dir, name) {
+  if (typeof dir !== "string" || dir.length < 2 || dir.length > 256 || dir.charAt(0) !== "/") return ""
+  if (/[\x00-\x1f]/.test(dir) || /(^|\/)\.\.(\/|$)/.test(dir)) return ""
+  if (typeof name !== "string" || !/^[a-z0-9][a-z0-9.-]{0,63}$/.test(name)) return ""
+  return dir.replace(/\/+$/, "") + "/" + name
+}
+
 function albumTracks(raw) {
   var out = []
   if (typeof raw !== "string" || raw.length > 65536) return out

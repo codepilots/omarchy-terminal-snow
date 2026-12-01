@@ -102,7 +102,7 @@ source ~/.config/omarchy/plugins/io.github.codepilots.terminal-snow/hooks/termin
 ```
 
 - **What counts:** only commands that run for at least 3 seconds. Set `TERMINAL_SNOW_MIN_SECONDS` to change that.
-- **How it works:** the hook writes one line, the time, `ok` or `fail`, and the duration, to `$XDG_RUNTIME_DIR/terminal-snow-event`. Nothing else is recorded, and no extra process is started per command.
+- **How it works:** the hook writes one line, the time, `ok` or `fail`, and the duration, to `$XDG_RUNTIME_DIR/terminal-snow-event`. Nothing else is recorded, and no extra process is started per command. It writes only inside that private runtime directory (it must be yours), never follows a symlink, and does nothing if `XDG_RUNTIME_DIR` isn't set.
 - **To stop it:** turn off "Cheer commands" on the Village tab, or remove the line from your shell config.
 
 ## CPU
