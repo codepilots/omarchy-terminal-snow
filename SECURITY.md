@@ -13,9 +13,11 @@ Terminal Snow runs as your user and needs no root access. What it reads, writes,
 - **Files it writes:** a state file in `~/.local/state`, one event file in `$XDG_RUNTIME_DIR` (if you use the shell hooks), and the album in `~/.local/share` once you download it.
 - **Network:** two things only, and both only when you ask. The album download comes from this repo's GitHub release. The phone search and send use LocalSend on your local network.
 
-## Review, December 2026 (0.28.1 and 0.28.2)
+## Review, December 2026 (0.28.1 to 0.28.3)
 
 A marketplace reviewer found that the shell hooks fell back to a shared `/tmp/terminal-snow-event` when `XDG_RUNTIME_DIR` was unset. On a machine with other users, someone could plant a symlink there and have a long command overwrite one of your files. That was fixed in 0.28.1.
+
+The reviewer's second finding was in sending the album to a phone. The replies to an upload and to a cancel were read with no size limit and no overall time limit, so a hostile device on the Wi-Fi, once picked as the phone, could keep the helper running indefinitely or make it use more and more memory. That was fixed in 0.28.3, together with the other exchanges in the send that had the same gap.
 
 After that, the whole plugin had an independent code review in three parts: the in-shell service, panel and hooks; the download and phone-sending helpers; and the overlay and its capture helper. The reviewers checked for injection, unsafe paths, hostile network peers and tampered downloads. None found an exploitable issue. The hardening and logic fixes below are in 0.28.2, each with a test that fails on the code before the fix.
 
@@ -36,6 +38,10 @@ After that, the whole plugin had an independent code review in three parts: the 
   - A watchdog cuts off a peer that trickles bytes.
   - At most 64 announcing devices are kept, and only those on your own networks.
   - A phone found only through its announcement is now contacted on the port it announced.
+- **Sending to a phone** (`album/send-to-phone.py`). Once you pick a phone, every exchange with it is bounded, so a hostile device that answers as a phone can't keep the helper running or grow its memory (0.28.3):
+  - Every reply (to the request to send, to each upload and to a cancel) is capped at 64 KB. A bigger one stops the send.
+  - Every request has an overall deadline, not just a per-read timeout that a device trickling bytes could dodge: 150 seconds for the request to send (time to tap Accept), each file's size at 256 KB/s plus a minute for its upload, and 10 seconds for a cancel. A reply cut off at the deadline is treated as no answer.
+  - The phone's plan for the transfer must be a JSON object with a short text session ID, and a text token for each file it asks for, naming only files we offered. Anything else stops the send with a message instead of a crash.
 - **Album after a shell restart** (`Service.qml`):
   - A running album is no longer restarted from track 1.
   - An album started by the snow keeps that link: it waits for the first player check, saves the link and restores your saved settings.

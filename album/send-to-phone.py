@@ -35,6 +35,14 @@ GROUP, PORT = "224.0.0.167", 53317
 ME = {"alias": "Terminal Snow", "version": "2.1", "deviceModel": "Linux", "deviceType": "headless",
       "fingerprint": secrets.token_hex(16), "port": PORT, "protocol": "https", "download": False}
 SAFE = re.compile(r"^(?:[0-9]{2}-[a-z0-9-]{1,80}\.mp3|cover\.jpg)$")
+# Limits on every exchange with a phone during a send (it can be any device
+# on the Wi-Fi that the user picked): replies are capped, and each request has
+# a total deadline, not just a per-read timeout that a trickle can dodge.
+MAX_REPLY = 65536            # bytes in any one reply body
+PREPARE_DEADLINE = 150       # s: covers the owner tapping Accept (120 s read timeout)
+UPLOAD_SLACK = 60            # s per file, plus the file's size at ...
+UPLOAD_FLOOR_BPS = 256 * 1024  # ... 256 KB/s, far below any working Wi-Fi
+CANCEL_DEADLINE = 10         # s
 
 
 def out(**kw):
@@ -201,26 +209,51 @@ def send_localsend(ip, port, cert):
     ids = {f"f{i}": f for i, f in enumerate(files)}
     meta = {k: {"id": k, "fileName": f["name"], "size": f["size"], "fileType": f["type"], "sha256": f["sha256"]} for k, f in ids.items()}
 
-    def conn(timeout):
-        c = http.client.HTTPSConnection(ip, port, timeout=timeout, context=tls())
-        c.connect()
-        if hashlib.sha256(c.sock.getpeercert(binary_form=True) or b"").hexdigest() != cert:
+    def exchange(method, path, deadline, body=None, headers=None, read_timeout=30):
+        """One request to the phone, bounded end to end: the pinned certificate
+        is checked, the reply body is capped at MAX_REPLY bytes, and a watchdog
+        cuts the connection once `deadline` seconds have passed in total, so a
+        peer that trickles bytes, sends an endless reply or reads our upload
+        very slowly can't keep the helper alive. Returns (status, body)."""
+        c = http.client.HTTPSConnection(ip, port, timeout=read_timeout, context=tls())
+        timed_out = threading.Event()
+        def cut():
+            timed_out.set()
+            s = c.sock
+            try:
+                if s: s.shutdown(socket.SHUT_RDWR)
+            except Exception: pass
+        dog = threading.Timer(deadline, cut)
+        dog.start()
+        try:
+            c.connect()
+            if hashlib.sha256((c.sock.getpeercert(binary_form=True) if c.sock else None) or b"").hexdigest() != cert:
+                raise SystemExit("the phone's certificate changed since it was found; search again")
+            c.request(method, path, body=body, headers=headers or {})
+            r = c.getresponse()
+            data = r.read(MAX_REPLY + 1)
+            if timed_out.is_set():  # cut mid-body: a truncated reply is not an answer
+                raise SystemExit("the phone took too long to answer; stopped")
+            if len(data) > MAX_REPLY:
+                raise SystemExit("the phone sent an oversized reply; stopped")
+            return r.status, data
+        except (OSError, http.client.HTTPException):
+            if timed_out.is_set():
+                raise SystemExit("the phone took too long to answer; stopped")
+            raise
+        finally:
+            dog.cancel()
             c.close()
-            raise SystemExit("the phone's certificate changed since it was found; search again")
-        return c
 
     out(status="waiting", message="Accept on the phone")
-    c = conn(120)  # the phone's owner has to tap Accept
-    c.request("POST", "/api/localsend/v2/prepare-upload", json.dumps({"info": ME, "files": meta}), {"Content-Type": "application/json"})
-    r = c.getresponse()
-    body = r.read(65536)
-    c.close()
-    if r.status == 204: out(done=True); return
-    if r.status != 200:
+    # the phone's owner has to tap Accept, hence the long wait for this one
+    status, body = exchange("POST", "/api/localsend/v2/prepare-upload", PREPARE_DEADLINE,
+                            json.dumps({"info": ME, "files": meta}), {"Content-Type": "application/json"}, read_timeout=120)
+    if status == 204: out(done=True); return
+    if status != 200:
         raise SystemExit({403: "declined on the phone", 409: "the phone is busy with another transfer",
-                          401: "the phone wants a PIN; turn the PIN off in LocalSend"}.get(r.status, f"phone said HTTP {r.status}"))
-    plan = json.loads(body)
-    sid, tokens = plan["sessionId"], plan.get("files") or {}
+                          401: "the phone wants a PIN; turn the PIN off in LocalSend"}.get(status, f"phone said HTTP {status}"))
+    sid, tokens = upload_plan(body, ids)
     n = 0
     try:
         for k, token in tokens.items():
@@ -228,17 +261,33 @@ def send_localsend(ip, port, cert):
             n += 1
             out(progress=n, of=len(tokens), file=f["name"])
             q = urllib.parse.urlencode({"sessionId": sid, "fileId": k, "token": token})
-            c = conn(120)
             with open(f["path"], "rb") as fh:
-                c.request("POST", "/api/localsend/v2/upload?" + q, body=fh, headers={"Content-Length": str(f["size"]), "Content-Type": "application/octet-stream"})
-                r = c.getresponse(); r.read(); c.close()
-            if r.status != 200: raise SystemExit(f"{f['name']}: phone said HTTP {r.status}")
+                status, _ = exchange("POST", "/api/localsend/v2/upload?" + q, UPLOAD_SLACK + f["size"] / UPLOAD_FLOOR_BPS,
+                                     fh, {"Content-Length": str(f["size"]), "Content-Type": "application/octet-stream"})
+            if status != 200: raise SystemExit(f"{f['name']}: phone said HTTP {status}")
     except BaseException:
         try:
-            c = conn(5); c.request("POST", "/api/localsend/v2/cancel?" + urllib.parse.urlencode({"sessionId": sid})); c.getresponse().read(); c.close()
-        except Exception: pass
+            exchange("POST", "/api/localsend/v2/cancel?" + urllib.parse.urlencode({"sessionId": sid}), CANCEL_DEADLINE, read_timeout=5)
+        except BaseException: pass
         raise
     out(done=True)
+
+
+def upload_plan(body, ids):
+    """Check the phone's prepare-upload reply: a JSON object with a short
+    string session id and a token for each file it wants, all ids ours.
+    Anything else stops the send with a clear message (no traceback)."""
+    try:
+        plan = json.loads(body)
+    except ValueError:
+        raise SystemExit("the phone sent a reply that isn't JSON")
+    if not isinstance(plan, dict): raise SystemExit("the phone sent an unexpected reply")
+    sid, tokens = plan.get("sessionId"), plan.get("files")
+    if tokens is None: tokens = {}
+    ok = lambda s: isinstance(s, str) and 0 < len(s) <= 256 and s.isprintable()
+    if not ok(sid) or not isinstance(tokens, dict) or not all(k in ids and ok(v) for k, v in tokens.items()):
+        raise SystemExit("the phone sent an unexpected reply")
+    return sid, tokens
 
 
 # ---- Android over USB (MTP via gvfs) -------------------------------------------
