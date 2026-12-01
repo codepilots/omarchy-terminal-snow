@@ -57,6 +57,8 @@ Disabling or removing the plugin stops the overlay within a few seconds. The alb
 - **Send to a phone only talks to your local network when you ask.** The search button sends one LocalSend announcement to the multicast group and one request to each address on your local /24 network (not the tailnet), and lists the phones that answer. Nothing is sent until you pick a phone and it accepts.
 - **The village album is the only download, and only on request.** Nothing is fetched until you click Download on the Album tab (or run `album/get-album.sh`). It then fetches twelve MP3s plus cover art, lyrics and liner notes, about 66 MB, from this plugin's GitHub release with `curl`, over HTTPS only. Each file is checked against the size and SHA-256 in `album/album.json` before it is used, and a download that runs past its expected size, stalls, or is redirected off HTTPS is stopped and deleted. `album.json` ships with the plugin's code, so a swapped file on the release or in transit is rejected. They go in `~/.local/share/terminal-snow/album`. To delete them, run `album/get-album.sh --remove`.
 
+Security review notes, what was fixed and the minor issues still open: [SECURITY.md](SECURITY.md).
+
 ## Control
 
 - **Settings:** left-click the bar button for the panel, which has tabs for Snow, Drifts, Extras, Village, Album, Animals and Windows. Right-click toggles the snow.
