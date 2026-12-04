@@ -111,3 +111,33 @@ assert.strictEqual(M.runtimeFile("/run/user/1000", "a/b"), "")
 const dang = M.decodeLedges(JSON.stringify({ w: 4, h: 3, bases: [5, 6], nbL: [-1, 9], nbR: [6, 7] }))
 assert.deepStrictEqual(dang.nbL, [-1, -1])
 assert.deepStrictEqual(dang.nbR, [6, -1])
+
+// ---- persisted settings, IPC values, paths, placeholders (review 2) ----
+{
+  const X = new Function(src + "; return { SETTING_KEYS, settingValue, ipcValue, persistSettings, userDir, fill, localPath }")()
+  // 16 IPC sets of 1024 chars used to push the state file past 16 KB.
+  const big = {}
+  for (const k of X.SETTING_KEYS) big[k] = X.ipcValue(k, "x".repeat(5000))
+  big.junk = "y".repeat(100000); big.__proto__x = 1
+  const state = JSON.stringify({ snowing: true, level: "flurry", settings: X.persistSettings(big), themeRgb: { foreground: [255, 255, 255], accent: [1, 2, 3], muted: [4, 5, 6] } })
+  assert(state.length < 8192, "persisted state stays small: " + state.length)
+  assert.strictEqual(X.persistSettings(big).junk, undefined, "unknown keys dropped")
+  assert.strictEqual(X.persistSettings({ trees: [1, 2] }).trees, undefined, "arrays dropped")
+  assert.strictEqual(X.persistSettings({ windStrength: Infinity }).windStrength, undefined, "non-finite dropped")
+  assert.deepStrictEqual(X.persistSettings([1, 2]), {})
+  assert.strictEqual(X.ipcValue("windStrength", "40"), 40)
+  assert.strictEqual(X.ipcValue("windStrength", "1e999"), "1e999".slice(0, 16), "no exponent parsing")
+  assert.strictEqual(X.ipcValue("trees", "true"), true)
+  assert.strictEqual(X.ipcValue("nope", "1"), undefined)
+  assert.strictEqual(X.ipcValue("elfFriends", "a".repeat(700)).length, 600)
+  assert.strictEqual(X.ipcValue("settle", "a".repeat(700)).length, 16)
+  // XDG dirs: relative values ignored, as the spec says.
+  assert.strictEqual(X.userDir("/x/state/", "/home/a", "/.local/state"), "/x/state")
+  assert.strictEqual(X.userDir("rel/state", "/home/a", "/.local/state"), "/home/a/.local/state")
+  assert.strictEqual(X.userDir(undefined, "/home/a", "/.local/share"), "/home/a/.local/share")
+  assert.strictEqual(X.userDir("", "relhome", "/.local/share"), "")
+  // Placeholders: a name like "$'" or "$&" is shown as typed.
+  assert.strictEqual(X.fill("Sending to %1", "Bob$'s $& phone"), "Sending to Bob$'s $& phone")
+  assert.strictEqual(X.fill("%1 of %2", 3, 12), "3 of 12")
+  assert.strictEqual(X.localPath("file:///home/a/plug%23in/album/x.py"), "/home/a/plug#in/album/x.py")
+}

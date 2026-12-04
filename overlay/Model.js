@@ -415,3 +415,62 @@ function minSec(seconds) {
   var n = Math.max(0, Math.round(Number(seconds) || 0))
   return Math.floor(n / 60) + ":" + (n % 60 < 10 ? "0" : "") + (n % 60)
 }
+
+
+// ---- settings the service persists (state file) and accepts over IPC ----
+// Only these keys, and only booleans, finite numbers and short strings, so
+// neither shell.json oddities nor IPC input can grow the state file past the
+// 16 KB its readers accept (which would silently freeze the overlay).
+var SETTING_KEYS = ["terminalClasses", "flakeScale", "settle", "settleColour", "settleTolerance",
+  "settleSeconds", "settleOnBottom", "driftHeight", "windDirection", "windStrength", "gusts",
+  "blower", "blowerRadius", "blowerStrength", "thud", "thudVolume", "avalanches", "trees", "treeStyle", "treeCount", "treeSize", "treeLights",
+  "reindeer", "reindeerCount", "reindeerSize", "rudolph", "mossCount",
+  "village", "villageHouses", "elves", "villageSmoke", "carols", "carolMinutes", "carolVolume", "album", "albumVolume",
+  "steadySeconds", "reindeerJump", "reindeerSounds", "ice", "iceMinutes", "icicles", "iciclesTop", "icicleLength", "fairyLights", "lightsDistance", "explorers", "terminalReactions", "snowballs", "sledging", "footprints", "weather", "dayNight", "latitude", "christmas", "snowFullscreen", "whileTyping", "animationRate", "refreshRate", "elfChat", "elfFriends", "elfGym", "snowmen", "snowAngels", "sweeping", "feedReindeer", "ladders", "skating", "santa", "santaMinutes", "foxes", "foxCount", "owls", "owlCount", "penguins", "penguinCount", "penguinHats", "seals", "animalVolume"]
+var STRING_CAPS = { terminalClasses: 1024, elfFriends: 600, settleColour: 32 }
+
+// One setting value as stored: undefined drops it.
+function settingValue(key, v) {
+  if (SETTING_KEYS.indexOf(key) < 0) return undefined
+  if (typeof v === "boolean") return v
+  if (typeof v === "number") return isFinite(v) ? v : undefined
+  if (typeof v === "string") return v.slice(0, STRING_CAPS[key] || 16)
+  return undefined
+}
+
+// A settings value typed over IPC ("true", "40", "variable", ...).
+function ipcValue(key, text) {
+  var s = String(text)
+  var v = s === "true" ? true : s === "false" ? false : /^-?[0-9]{1,9}(\.[0-9]{1,6})?$/.test(s) ? Number(s) : s
+  return settingValue(key, v)
+}
+
+// The settings object to persist: allowed keys only, values as above.
+function persistSettings(s) {
+  var out = {}
+  if (!s || typeof s !== "object" || Array.isArray(s)) return out
+  for (var i = 0; i < SETTING_KEYS.length; i++) {
+    var k = SETTING_KEYS[i]
+    if (!Object.prototype.hasOwnProperty.call(s, k)) continue
+    var v = settingValue(k, s[k])
+    if (v !== undefined) out[k] = v
+  }
+  return out
+}
+
+// An XDG base directory: the variable only if it's absolute (the spec says to
+// ignore relative ones), else $HOME + fallback. "" if neither is usable.
+function userDir(xdg, home, fallback) {
+  if (typeof xdg === "string" && xdg.charAt(0) === "/" && !/[\x00-\x1f]/.test(xdg)) return xdg.replace(/\/+$/, "")
+  if (typeof home === "string" && home.charAt(0) === "/" && !/[\x00-\x1f]/.test(home)) return home.replace(/\/+$/, "") + fallback
+  return ""
+}
+
+// "%1"/"%2" placeholders filled literally (String.replace would expand $&,
+// $` and $' inside a phone's self-chosen name).
+function fill(template, a, b) {
+  return String(template).split("%1").map(function(part) { return part.split("%2").join(String(b)) }).join(String(a))
+}
+
+// A script path from Qt.resolvedUrl, decoded (the install path may hold %, # or spaces).
+function localPath(url) { return decodeURIComponent(String(url).replace(/^file:\/\//, "")) }

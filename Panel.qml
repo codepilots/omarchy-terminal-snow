@@ -65,18 +65,13 @@ Panel {
   //   omarchy-shell io.github.codepilots.terminal-snow-config set windStrength 40
   //   omarchy-shell io.github.codepilots.terminal-snow-config get
   property var pageH: ({})
-  readonly property var settingKeys: ["terminalClasses", "flakeScale", "settle", "settleColour", "settleTolerance",
-    "settleSeconds", "settleOnBottom", "driftHeight", "windDirection", "windStrength", "gusts",
-    "blower", "blowerRadius", "blowerStrength", "thud", "thudVolume", "avalanches", "trees", "treeStyle", "treeCount", "treeSize", "treeLights",
-    "reindeer", "reindeerCount", "reindeerSize", "rudolph", "mossCount",
-    "village", "villageHouses", "elves", "villageSmoke", "carols", "carolMinutes", "carolVolume", "album", "albumVolume",
-    "steadySeconds", "reindeerJump", "reindeerSounds", "ice", "iceMinutes", "icicles", "iciclesTop", "icicleLength", "fairyLights", "lightsDistance", "explorers", "terminalReactions", "snowballs", "sledging", "footprints", "weather", "dayNight", "latitude", "christmas", "snowFullscreen", "whileTyping", "animationRate", "refreshRate", "elfChat", "elfFriends", "elfGym", "snowmen", "snowAngels", "sweeping", "feedReindeer", "ladders", "skating", "santa", "santaMinutes", "foxes", "foxCount", "owls", "owlCount", "penguins", "penguinCount", "penguinHats", "seals", "animalVolume"]
+  readonly property var settingKeys: Model.SETTING_KEYS
   ShellIpc {
     target: "io.github.codepilots.terminal-snow-config"
     function set(key: string, value: string): string {
       if (root.settingKeys.indexOf(key) < 0) return "unknown setting: " + key
-      var v = value === "true" ? true : value === "false" ? false
-        : /^-?[0-9]+(\.[0-9]+)?$/.test(value) ? Number(value) : String(value).slice(0, 1024)
+      var v = Model.ipcValue(key, value)
+      if (v === undefined) return "bad value for " + key
       root.save(key, v)
       return "ok"
     }
@@ -102,7 +97,7 @@ Panel {
   readonly property string albumArt: root.albumOn && root.service.albumPos >= 0 && root.service.albumPos < root.service.albumList.length
     ? root.service.albumList[root.service.albumPos].art : ""
   // ---- send the album to a phone (album/send-to-phone.py) ----
-  readonly property string phoneScript: String(Qt.resolvedUrl("album/send-to-phone.py")).replace(/^file:\/\//, "")
+  readonly property string phoneScript: Model.localPath(Qt.resolvedUrl("album/send-to-phone.py"))
   property var phones: []
   property bool phoneSearching: false
   property bool phoneSearched: false
@@ -118,7 +113,7 @@ Panel {
   function sendToPhone(phone) {
     if (root.phoneSending !== "" || !phone) return
     root.phoneSending = phone.id
-    root.phoneStatus = strings.t("panel.phoneStarting").replace("%1", phone.name)
+    root.phoneStatus = Model.fill(strings.t("panel.phoneStarting"), phone.name)
     phoneSend.command = ["python3", root.phoneScript, "send", phone.id]
     phoneSend.running = true
   }
@@ -152,8 +147,8 @@ Panel {
         if (!m) return
         if (m.error) root.phoneStatus = strings.t("panel.phoneFailed") + " " + String(m.error)
         else if (m.status === "waiting") root.phoneStatus = strings.t("panel.phoneAccept")
-        else if (m.progress) root.phoneStatus = strings.t("panel.phoneProgress").replace("%1", m.progress).replace("%2", m.of)
-        else if (m.done) root.phoneStatus = m.where ? strings.t("panel.phoneDoneUsb").replace("%1", m.where) : strings.t("panel.phoneDone")
+        else if (m.progress) root.phoneStatus = Model.fill(strings.t("panel.phoneProgress"), m.progress, m.of)
+        else if (m.done) root.phoneStatus = m.where ? Model.fill(strings.t("panel.phoneDoneUsb"), m.where) : strings.t("panel.phoneDone")
       }
     }
     onExited: function(code) {
@@ -162,7 +157,7 @@ Panel {
     }
   }
 
-  readonly property string albumScript: String(Qt.resolvedUrl("album/get-album.sh")).replace(/^file:\/\//, "")
+  readonly property string albumScript: Model.localPath(Qt.resolvedUrl("album/get-album.sh"))
   property bool albumReady: false
   property bool albumBusy: false
   property string albumError: ""

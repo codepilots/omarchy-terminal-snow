@@ -25,8 +25,7 @@ Item {
   property var settings: ({})
   property bool loaded: false
 
-  readonly property string statePath: (Quickshell.env("XDG_STATE_HOME")
-    || Quickshell.env("HOME") + "/.local/state") + "/terminal-snow.json"
+  readonly property string statePath: Model.userDir(Quickshell.env("XDG_STATE_HOME"), Quickshell.env("HOME"), "/.local/state") + "/terminal-snow.json"
   readonly property string overlayDir: decodeURIComponent(String(Qt.resolvedUrl("overlay")).replace(/^file:\/\//, ""))
 
   function rgbOf(c) { return [Math.round(c.r * 255), Math.round(c.g * 255), Math.round(c.b * 255)] }
@@ -41,7 +40,7 @@ Item {
   function cycleLevel() { root.level = Model.nextLevel(root.level); root.save() }
   function setLevel(name) { root.level = Model.normalizeLevel(String(name)); root.save() }
   function configure(settings) {
-    root.settings = settings && typeof settings === "object" ? settings : ({})
+    root.settings = Model.persistSettings(settings)
     root.save()
   }
 
@@ -52,7 +51,10 @@ Item {
       albumPlaying: root.albumActive && !root.albumPaused,
       albumBySnow: root.albumActive && root.albumBySnow
     }) + "\n")
+    if (!root.stateIsPrivate) { root.stateIsPrivate = true; privateTimer.restart() }
   }
+  property bool stateIsPrivate: false
+  Timer { id: privateTimer; interval: 1000; onTriggered: root.privateState() }
   onThemeRgbChanged: save()
 
   FileView {
@@ -70,13 +72,16 @@ Item {
           root.albumBySnowSaved = s.albumBySnow === true
           // The last settings, until the bar widget sends the current ones
           // (configure): the album must not follow the snow on defaults.
-          if (s.settings && typeof s.settings === "object" && !Array.isArray(s.settings)) root.settings = s.settings
+          root.settings = Model.persistSettings(s.settings)
         } catch (e) {}
       }
       root.loaded = true
+      root.privateState()
     }
     onLoadFailed: root.loaded = true
   }
+  // The settings can hold friends' names (elfFriends): keep the file private.
+  function privateState() { if (root.statePath.charAt(0) === "/") Quickshell.execDetached(["chmod", "600", "--", root.statePath]) }
 
   ShellIpc {
     target: "io.github.codepilots.terminal-snow"
@@ -116,9 +121,9 @@ Item {
       ? ["sh", "-c", "systemctl --user is-active --quiet \"$1\" && exit 0; systemctl --user reset-failed \"$1\" 2>/dev/null; " +
          "exec systemd-run --user --quiet --collect --unit=\"$1\" --description='Terminal Snow overlay' " +
          "-p Restart=on-failure -p RestartSec=2 -p StartLimitIntervalSec=60 -p StartLimitBurst=3 " +
-         "-p Nice=5 -p MemoryMax=900M -p CPUQuota=200% -p PartOf=graphical-session.target " +
-         "--setenv=QT_LOGGING_RULES=quickshell.io.socket.warning=false " +
-         "\"$(command -v quickshell)\" --no-duplicate --path \"$2\"", "sh", root.unit, root.overlayDir]
+         "-p Nice=5 -p MemoryMax=900M -p CPUQuota=200% -p PartOf=graphical-session.target -p LimitCORE=0 " +
+         "--setenv=QT_LOGGING_RULES=quickshell.io.socket.warning=false --setenv=TERMINAL_SNOW_STATE=\"$3\" " +
+         "\"$(command -v quickshell)\" --no-duplicate --path \"$2\"", "sh", root.unit, root.overlayDir, root.statePath]
       : ["systemctl", "--user", "stop", root.unit]
     control.running = true
   }
@@ -164,7 +169,7 @@ Item {
   // across shell restarts and show in the bar's media controls); the panel
   // drives it over mpv's JSON IPC socket. "album" in the settings starts it
   // with the snow and stops it with the snow; the Album tab plays it any time.
-  readonly property string albumDir: (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share") + "/terminal-snow/album"
+  readonly property string albumDir: Model.userDir(Quickshell.env("XDG_DATA_HOME"), Quickshell.env("HOME"), "/.local/share") + "/terminal-snow/album"
   readonly property string albumUnit: "terminal-snow-album.service"
   readonly property string albumSockPath: Model.runtimeFile(Quickshell.env("XDG_RUNTIME_DIR"), "terminal-snow-album.sock")
   property var albumList: []
@@ -198,7 +203,7 @@ Item {
 
   function albumPlay(index) {
     if (!root.albumList.length) return
-    if (root.albumSockPath === "") { console.warn("terminal-snow album: XDG_RUNTIME_DIR is not set"); return }
+    if (root.albumSockPath === "" || root.albumDir.charAt(0) !== "/") { console.warn("terminal-snow album: XDG_RUNTIME_DIR or the data directory is unusable"); return }
     var start = Math.max(0, Math.min(root.albumList.length - 1, index | 0))
     // File names are checked by Model.albumTracks (NN-slug.mp3 / .jpg only).
     // Each song gets its art as an external cover file, so mpv-mpris hands
@@ -213,9 +218,14 @@ Item {
     root.albumPaused = false
     albumStart.command = ["sh", "-c",
       "command -v mpv >/dev/null || { echo 'terminal-snow album: mpv not found' >&2; exit 1; }; " +
+      // mpv's socket takes any command, so it may only live in a runtime
+      // directory that is ours, not a symlink, and writable by no one else.
+      "d=${2%/*}; [ -d \"$d\" ] && [ ! -L \"$d\" ] && [ -O \"$d\" ] && [ -z \"$(find \"$d\" -maxdepth 0 -perm /022)\" ] || " +
+      "{ echo 'terminal-snow album: XDG_RUNTIME_DIR is not a private directory' >&2; exit 1; }; " +
       "systemctl --user stop \"$1\" 2>/dev/null; systemctl --user reset-failed \"$1\" 2>/dev/null; rm -f \"$2\"; " +
       "u=$1; k=$2; v=$3; i=$4; shift 4; exec systemd-run --user --quiet --collect --unit=\"$u\" " +
-      "--description='Terminal Snow village album' -p Nice=5 " +
+      "--description='Terminal Snow village album' -p Nice=5 -p MemoryMax=512M -p CPUQuota=100% -p LimitCORE=0 " +
+      "-p PartOf=graphical-session.target " +
       "mpv --no-video --force-window=no --no-terminal --idle=no --loop-playlist=inf " +
       "--input-ipc-server=\"$k\" --volume=\"$v\" --playlist-start=\"$i\" \"$@\"",
       "sh", root.albumUnit, root.albumSockPath, String(root.albumVolume), String(start)].concat(files)
