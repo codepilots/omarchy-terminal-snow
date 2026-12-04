@@ -141,3 +141,9 @@ assert.deepStrictEqual(dang.nbR, [6, -1])
   assert.strictEqual(X.fill("%1 of %2", 3, 12), "3 of 12")
   assert.strictEqual(X.localPath("file:///home/a/plug%23in/album/x.py"), "/home/a/plug#in/album/x.py")
 }
+
+{
+  const X = new Function(src + "; return { fileUrl, localPath }")()
+  assert.strictEqual(X.fileUrl("/home/a/my #1 ?%/booklet.html"), "file:///home/a/my%20%231%20%3F%25/booklet.html")
+  assert.strictEqual(X.localPath(X.fileUrl("/x/a b#c/d.jpg")), "/x/a b#c/d.jpg", "round trip")
+}

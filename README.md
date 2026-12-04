@@ -160,6 +160,7 @@ omarchy plugin validate .
 
 - **Code:** MIT. See `LICENSE`.
 - **Sound effects:** MIT, like the code. The animal calls, thuds, rumble and sparkle (`overlay/sounds/`, `overlay/*.wav`) were made with [Stable Audio Open](https://huggingface.co/stabilityai/stable-audio-open-1.0), run locally with `tools/sao.py`. Santa's "ho ho ho" is a real recording.
+- **History:** the first sound effects and carols were made with ElevenLabs. On 29–30 November 2026 the history was rewritten so that every commit on `main` carries the re-made audio instead; older commit messages and backlog notes still mention the earlier sounds.
 - **Carols and album:** MIT, like the code. The three carols and the *Terminal Snow Village* album (the excerpts in `overlay/carols/` and the full songs on the release) were made with [ACE-Step 1.5](https://github.com/ace-step/ACE-Step-1.5), run locally. The carols were made with `tools/acestep_carols.py`.
 - **Album lyrics:** MIT. Written by Gemini 4 Neon (Google), whose terms don't claim ownership of generated content.
 - **Album artwork:** MIT. AI-generated with OpenAI GPT Image 2 (via OpenRouter); OpenAI's terms assign the output to the customer. The title is set by hand.

@@ -716,7 +716,7 @@ Panel {
                 Image {
                   id: albumCover
                   width: Style.space(112); height: width
-                  source: root.albumReady ? "file://" + root.albumDir + "/" + (root.albumArt || "cover.jpg") : ""
+                  source: root.albumReady ? Model.fileUrl(root.albumDir + "/" + (root.albumArt || "cover.jpg")) : ""
                   sourceSize.width: 256; sourceSize.height: 256
                   fillMode: Image.PreserveAspectCrop
                   asynchronous: true
@@ -769,7 +769,7 @@ Panel {
                       iconText: "\uf02d" // book: liner notes and lyrics
                       tooltipText: strings.t("panel.albumNotes")
                       foreground: root.fg; fontFamily: root.bar ? root.bar.fontFamily : Style.font.family
-                      onClicked: Quickshell.execDetached(["xdg-open", "file://" + root.albumDir + "/booklet.html"])
+                      onClicked: Quickshell.execDetached(["xdg-open", Model.fileUrl(root.albumDir + "/booklet.html")])
                     }
                     PanelActionButton {
                       iconText: "\uf07c" // folder-open

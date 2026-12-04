@@ -184,7 +184,10 @@ def main():
     album_path, art, rel = sys.argv[1:4]
     album = json.load(open(album_path))
     name = album.get("album", "Terminal Snow Village")
-    tracks = sorted(album["tracks"], key=lambda t: t["track"])
+    tracks = sorted(album["tracks"], key=lambda t: int(t["track"]))
+    for t in tracks:  # these become file names and HTML: plain values only
+        t["track"], t["bpm"], t["duration"] = int(t["track"]), int(t["bpm"]), float(t["duration"])
+        if not re.fullmatch(r"[a-z0-9-]{1,80}", str(t["slug"])): sys.exit(f"bad slug: {t['slug']!r:.60}")
     total = sum(t["duration"] for t in tracks)
 
     cover(os.path.join(art, "cover.png"), os.path.join(rel, "cover.jpg"), name, "> 12 songs for a winter day_")

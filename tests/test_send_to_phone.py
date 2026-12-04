@@ -512,6 +512,26 @@ for bad in ("..\n", ".\n", "Inter\x1b[2Jnal\n"):
     stp.subprocess = saved
     check(got and "storage" in got and not any(c[1] == "copy" for c in calls), f"usb: storage name {bad!r} is refused ({got!r})")
 
+# Device-chosen names: no control or bidi characters reach the panel.
+for raw, want in [("Bob\u202eenohp", "Bobenohp"), ("A\x1b[2J\nB\tC", "A[2J B C"), ("x" * 500, "x" * 60), (None, "")]:
+    check(stp.clean(raw, 60) == want, f"names: {raw!r:.30} shown as {stp.clean(raw, 60)!r:.40}")
+
+# Virtual interfaces (containers, VMs, VPN tunnels) aren't swept.
+saved = stp.subprocess
+class FakeIp:
+    run = staticmethod(lambda *a, **k: types.SimpleNamespace(stdout=
+        "2: wlp0s20f3    inet 192.168.7.160/22 brd 192.168.7.255 scope global wlp0s20f3\\\n"
+        "3: docker0    inet 172.17.0.1/16 brd 172.17.255.255 scope global docker0\\\n"
+        "4: br-1a2b    inet 172.18.0.1/16 scope global br-1a2b\\\n"
+        "5: wg0    inet 10.6.0.2/24 scope global wg0\\\n"
+        "6: enp0s31f6    inet 10.0.0.5/24 scope global enp0s31f6\\\n"))
+    TimeoutExpired = subprocess.TimeoutExpired
+stp.subprocess = FakeIp
+own, nets, lans = stp.local_nets()
+stp.subprocess = saved
+check({str(n) for n in nets} == {"192.168.4.0/22", "10.0.0.0/24"}, f"interfaces: only real LANs are swept ({sorted(map(str, nets))})")
+check("172.17.0.1" in own and "10.6.0.2" in own, "interfaces: virtual addresses still count as our own")
+
 subprocess.run(["rm", "-rf", tmp])
 print("send-to-phone: ok" if not fails else f"send-to-phone: {fails} failed")
 sys.exit(1 if fails else 0)

@@ -7,7 +7,7 @@ The ideas list Terminal Snow was built from, grouped by theme. Wording is kept c
 - [x] **E1 Elf conversations.** *(0.19.0: elvish chats with speech bubbles about a friend from `elfFriends` (empty = the reindeer), naughty/nice verdict, the nice verdict sends one elf home for a present.)* When two elves meet, they chat in speech bubbles in a new elvish language about one of the user's friends, decide whether they're naughty or nice, and pick a present.
   *The friends' names should be a setting kept in `shell.json`, not committed to this repo.*
 - [x] **E2 Gymnastics.** *(0.19.0: pyramid on two elves' shoulders, a flip off, bows and cartwheels.)* When three elves meet, they put on an impromptu gymnastics display.
-- [x] **E3 Carol singing.** *(0.18.0: three ~30 s ElevenLabs carols in `overlay/carols/`, village tree in a plaza by the workshop, settings on the Village tab; `quickshell ipc --path overlay call terminal-snow carol` sings one now.)* Every so often the elves gather round a tree in the village and sing one of three songs composed with ElevenLabs. *(0.26.0: carols re-made locally with ACE-Step 1.5, now MIT.)* *(0.27.0: plus a 30 s chorus from each of the 12 songs on the ACE-Step album* Terminal Snow Village*; the full album, with cover art per song, lyrics and liner notes, is an optional, checksummed download from the GitHub release, played in mpv from its own Album tab (play any time, or start with the snow), and Send to a phone (LocalSend over Wi-Fi for iPhone and Android, or Android over USB).)*
+- [x] **E3 Carol singing.** *(0.18.0: three ~30 s carols (first made with ElevenLabs, since re-made with ACE-Step 1.5; see README credits) in `overlay/carols/`, village tree in a plaza by the workshop, settings on the Village tab; `quickshell ipc --path overlay call terminal-snow carol` sings one now.)* Every so often the elves gather round a tree in the village and sing one of three songs composed with ElevenLabs. *(0.26.0: carols re-made locally with ACE-Step 1.5, now MIT.)* *(0.27.0: plus a 30 s chorus from each of the 12 songs on the ACE-Step album* Terminal Snow Village*; the full album, with cover art per song, lyrics and liner notes, is an optional, checksummed download from the GitHub release, played in mpv from its own Album tab (play any time, or start with the snow), and Send to a phone (LocalSend over Wi-Fi for iPhone and Android, or Android over USB).)*
   *Needs a village tree (trees are currently kept off the village site) and audio assets.*
 - [x] **E4 Snowmen.** *(0.19.0: built from the village ground's snow (conserved), up to two, melt after 8 min.)* Elves occasionally build a snowman when they find a snowdrift.
   *Should use up drift snow, so material is conserved.*
@@ -22,7 +22,7 @@ The ideas list Terminal Snow was built from, grouped by theme. Wording is kept c
 
 ## Reindeer
 
-- [x] **R1 Reindeer sounds.** *(0.19.0: ElevenLabs grunts (3 takes), now and then and when fed; `reindeerSounds`.)*
+- [x] **R1 Reindeer sounds.** *(0.19.0: grunts (3 takes; first ElevenLabs, since re-made with Stable Audio Open), now and then and when fed; `reindeerSounds`.)*
 - [x] **R2 Jump height setting.** *(0.19.0: `reindeerJump` in text lines (1-10); line height is estimated from the window's ledges.)* A setting for how many lines the reindeer can jump up.
 - [x] **R3 Calves slipping.** *(0.19.0: calves on ice sometimes slip, slide splay-legged and wobble.)* Calves now and then lose their footing on an ice pool. *Depends on I1.*
 
@@ -50,8 +50,8 @@ The ideas list Terminal Snow was built from, grouped by theme. Wording is kept c
 
 ## Sound
 
-- [x] **N1 Better sound effects.** *(0.19.0: new ElevenLabs thuds and avalanche rumble; plus fox, owl, seal, penguin, sparkle and Santa sounds (`animalVolume`).)* Use ElevenLabs to make more realistic sound effects.
-  *Sounds were made with `tools/el.py` (ElevenLabs); the API key comes from the environment and is never committed.*
+- [x] **N1 Better sound effects.** *(0.19.0: new thuds and avalanche rumble (first ElevenLabs, since re-made with Stable Audio Open); plus fox, owl, seal, penguin, sparkle and Santa sounds (`animalVolume`).)* Use ElevenLabs to make more realistic sound effects.
+  *The first sounds were made with `tools/el.py` (ElevenLabs). None of that audio ships now: the effects are Stable Audio Open (`tools/sao.py`), the carols ACE-Step 1.5 (`tools/acestep_carols.py`), and Santa's "ho ho ho" a real recording.*
 
 ## Settling
 

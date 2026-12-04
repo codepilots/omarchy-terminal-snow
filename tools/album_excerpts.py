@@ -69,7 +69,15 @@ def main():
                                   "seconds": round(seconds(full), 1), "sha256": hashlib.sha256(data).hexdigest(),
                                   "excerpt": {"file": f"overlay/carols/album{n:02d}.mp3", "from": round(start, 2)}})
         print(f"{n:2d} {slug}: excerpt from {start:.1f}s, full {len(data) / 1e6:.1f} MB", flush=True)
-    with open(os.path.join(root, "album", "album.json"), "w") as f:
+    # keep what album_booklet.py added (cover, booklet, per-song art pins)
+    path = os.path.join(root, "album", "album.json")
+    try: old = json.load(open(path))
+    except (OSError, ValueError): old = {}
+    if "extras" in old: listing["extras"] = old["extras"]
+    arts = {t.get("file"): t["art"] for t in old.get("tracks", []) if isinstance(t, dict) and "art" in t}
+    for t in listing["tracks"]:
+        if t["file"] in arts: t["art"] = arts[t["file"]]
+    with open(path, "w") as f:
         json.dump(listing, f, indent=1)
         f.write("\n")
 

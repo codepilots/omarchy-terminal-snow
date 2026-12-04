@@ -76,7 +76,12 @@ def gen(name, out, seed, ref=None):
     with urllib.request.urlopen(req, timeout=600) as r:
         res = json.load(r)
     img = res["data"][0]
-    raw = base64.b64decode(img["b64_json"]) if img.get("b64_json") else urllib.request.urlopen(img["url"]).read()
+    if img.get("b64_json"):
+        raw = base64.b64decode(img["b64_json"])
+    else:
+        url = str(img.get("url", ""))
+        if not url.startswith("https://"): sys.exit(f"refusing a non-https image URL: {url[:80]!r}")
+        with urllib.request.urlopen(url, timeout=120) as r: raw = r.read(64 << 20)
     open(os.path.join(out, name + ".png"), "wb").write(raw)
     meta = {"name": name, "model": MODEL, "seed": seed, "ref": os.path.basename(ref) if ref else None,
             "prompt": body["prompt"], "seconds": round(time.time() - t, 1), "usage": res.get("usage")}

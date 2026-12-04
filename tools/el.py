@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""ElevenLabs helper used to make Terminal Snow's carols and sounds. Not
+"""ElevenLabs helper used for the first versions of Terminal Snow's carols
+and sounds. None of its output ships any more: the carols are ACE-Step 1.5
+renders, the sound effects Stable Audio Open, and Santa a real recording
+(see README credits). Not
 needed to run the plugin. The API key comes from the environment (see key())
 and is never printed or stored.
 
@@ -18,7 +21,9 @@ def key():
     1Password CLI from $ELEVENLABS_OP_REF (e.g. op://Vault/Item/credential)."""
     k = os.environ.get("ELEVENLABS_API_KEY", "").strip()
     if not k and os.environ.get("ELEVENLABS_OP_REF"):
-        k = subprocess.run(["op", "read", os.environ["ELEVENLABS_OP_REF"]], capture_output=True, text=True).stdout.strip()
+        r = subprocess.run(["op", "read", os.environ["ELEVENLABS_OP_REF"]], capture_output=True, text=True)
+        if r.returncode != 0: sys.exit(f"op read failed: {r.stderr.strip()[:200]}")
+        k = r.stdout.strip()
     if len(k) < 20:
         sys.exit("set ELEVENLABS_API_KEY (or ELEVENLABS_OP_REF to read it with the 1Password CLI)")
     return k

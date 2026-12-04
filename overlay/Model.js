@@ -538,3 +538,9 @@ function fill(template, a, b) {
 
 // A script path from Qt.resolvedUrl, decoded (the install path may hold %, # or spaces).
 function localPath(url) { return decodeURIComponent(String(url).replace(/^file:\/\//, "")) }
+
+// A file:// URL for a local path, each segment percent-encoded (a data
+// directory with #, ? or % in its name otherwise breaks the link).
+function fileUrl(path) {
+  return "file://" + String(path).split("/").map(encodeURIComponent).join("/")
+}

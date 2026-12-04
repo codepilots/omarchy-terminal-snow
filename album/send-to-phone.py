@@ -30,7 +30,7 @@ iPhones can't take music over USB without Apple's own sync, so `usb` is
 Android only.
 """
 import concurrent.futures as cf
-import atexit, hashlib, http.client, ipaddress, json, os, re, secrets, shutil, socket, ssl, stat, struct, subprocess, sys, tempfile, threading, time, traceback, urllib.parse
+import atexit, hashlib, http.client, ipaddress, json, os, re, secrets, shutil, socket, ssl, stat, struct, subprocess, sys, tempfile, threading, time, traceback, unicodedata, urllib.parse
 
 # A relative XDG_DATA_HOME is ignored, as the spec says (and as the service does).
 _data = os.environ.get("XDG_DATA_HOME") or ""
@@ -121,6 +121,18 @@ def identity():
     ME["fingerprint"] = hashlib.sha256(ssl.PEM_cert_to_DER_cert(open(cert).read())).hexdigest()
 
 
+def clean(v, n):
+    """A device-chosen string for display: control and format characters
+    (including bidi overrides that reorder text) dropped, spaces squeezed."""
+    s = "".join(" " if ch.isspace() else ch for ch in str(v or "")[:4 * n] if ch.isspace() or unicodedata.category(ch)[0] != "C")
+    return " ".join(s.split())[:n]
+
+
+# Container bridges, VM and VPN tunnels: no phone lives there, and sweeping
+# them only announces us to other machines.
+VIRTUAL_IF = re.compile(r"^(docker|br-|veth|virbr|vnet|podman|cni|flannel|cali|lxc|lxd|incus|zt|tailscale|wg|tun|tap|vmnet|vboxnet)")
+
+
 def local_nets():
     """(own addresses, private networks to sweep (at most /22), the same
     networks at their real size) from `ip -4 -o addr`."""
@@ -129,13 +141,14 @@ def local_nets():
         txt = subprocess.run(["ip", "-4", "-o", "addr", "show", "scope", "global"], capture_output=True, text=True, timeout=5).stdout
     except Exception:
         return own, nets, lans
-    for m in re.finditer(r"inet (\d+\.\d+\.\d+\.\d+)/(\d+)", txt):
-        ip = ipaddress.ip_address(m.group(1))
+    for m in re.finditer(r"^\d+:\s+(\S+)\s+inet (\d+\.\d+\.\d+\.\d+)/(\d+)", txt, re.M):
+        ip = ipaddress.ip_address(m.group(2))
         own.add(str(ip))
+        if VIRTUAL_IF.match(m.group(1)): continue
         # private LANs only (not the tailnet's 100.64/10), at most a /22 (1022 addresses) each
-        if ip.is_private and not ipaddress.ip_address(m.group(1)) in ipaddress.ip_network("100.64.0.0/10"):
-            nets.add(ipaddress.ip_network(f"{ip}/{max(22, int(m.group(2)))}", strict=False))
-            lans.add(ipaddress.ip_network(f"{ip}/{int(m.group(2))}", strict=False))
+        if ip.is_private and not ip in ipaddress.ip_network("100.64.0.0/10"):
+            nets.add(ipaddress.ip_network(f"{ip}/{max(22, int(m.group(3)))}", strict=False))
+            lans.add(ipaddress.ip_network(f"{ip}/{int(m.group(3))}", strict=False))
     return own, nets, lans
 
 
@@ -272,8 +285,8 @@ def find_localsend():
         if not res: continue
         info, cert, port = res
         if info.get("fingerprint") == ME["fingerprint"]: continue
-        phones[ip] = {"id": f"localsend:{ip}:{port}:{cert}", "kind": "localsend", "name": str(info.get("alias") or ip)[:60],
-                      "model": str(info.get("deviceModel") or "")[:40], "type": str(info.get("deviceType") or "")[:20]}
+        phones[ip] = {"id": f"localsend:{ip}:{port}:{cert}", "kind": "localsend", "name": clean(info.get("alias"), 60) or ip,
+                      "model": clean(info.get("deviceModel"), 40), "type": clean(info.get("deviceType"), 20)}
     # at most MAX_PHONES, preferring ones that announced themselves (a real
     # LocalSend app does) over ones that only answered the sweep; by name
     order = lambda ip: (phones[ip]["name"].casefold(), ipaddress.ip_address(ip))
@@ -379,7 +392,7 @@ def find_usb():
         root = m.group(1).rstrip("/") + "/"
         seen.add(root)
         name = re.search(r"^\S[^:]*\(\d+\):\s*(.+?)\s*(?:->|$)", block, re.M)
-        yield {"id": "usb:" + root, "kind": "usb", "name": (name.group(1) if name else "Android phone")[:60], "model": "USB", "type": "mobile"}
+        yield {"id": "usb:" + root, "kind": "usb", "name": (clean(name.group(1), 60) if name else "") or "Android phone", "model": "USB", "type": "mobile"}
 
 
 def send_usb(root):
