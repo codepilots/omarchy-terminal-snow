@@ -126,6 +126,18 @@ $hook" 'true\nexit\n')
 check bash-i '[[ $out != *__tsnow* ]]' "promptvars off before sourcing: prints PS0 literally"
 out=$(XDG_RUNTIME_DIR="$rt" bash_i "$hook" 'shopt -u promptvars\ntrue\nexit\n')
 check bash-i '[[ $out != *__tsnow* ]]' "promptvars off after sourcing: prints PS0 literally"
+out=$(XDG_RUNTIME_DIR="$rt" bash_i "unset PS0
+shopt -u promptvars
+$hook
+PROMPT_COMMAND=\"\$PROMPT_COMMAND; echo TSNOW-MARK\"
+set -u" 'true\nexit\n')
+check bash-i '[[ $out != *unbound* ]] && [ "$(grep -c TSNOW-MARK <<<"$out")" -ge 2 ]' "set -u, promptvars off, PS0 unset: errors and stops later prompt commands"
+# A write that fails (read-only event file) must not close the shell or print.
+: > "$rt/terminal-snow-event"; chmod 400 "$rt/terminal-snow-event"
+out=$(XDG_RUNTIME_DIR="$rt" TERMINAL_SNOW_MIN_SECONDS=0 bash_i "$hook
+set -e" 'sleep 0\necho ALIVE1\nsleep 0\necho ALIVE2\nexit\n')
+check bash-i '[[ $out == *ALIVE2* && $out != *"Permission denied"* ]]' "set -e: a failed event write closes the shell or prints an error"
+chmod 600 "$rt/terminal-snow-event"; rm -f "$rt/terminal-snow-event"
 echo "ok bash interactive"
 
 # zsh, interactively: errexit and nounset must not break the prompt either.
@@ -141,6 +153,11 @@ tsnow_mark() { echo TSNOW-MARK }
 precmd_functions+=(tsnow_mark)
 setopt nounset" 'true\nexit\n')
   check zsh-i '[[ $out != *"parameter not set"* ]] && [ "$(grep -c TSNOW-MARK <<<"$out")" -ge 2 ]' "nounset: errors or stops later precmd hooks"
+  : > "$rt/terminal-snow-event"; chmod 400 "$rt/terminal-snow-event"
+  out=$(XDG_RUNTIME_DIR="$rt" TERMINAL_SNOW_MIN_SECONDS=0 zsh_i "$zhook
+setopt errexit" 'sleep 0\necho ALIVE1\nsleep 0\necho ALIVE2\nexit\n')
+  check zsh-i '[[ $out == *ALIVE2* && $out != *"permission denied"* ]]' "errexit: a failed event write closes the shell or prints an error"
+  chmod 600 "$rt/terminal-snow-event"; rm -f "$rt/terminal-snow-event"
   echo "ok zsh interactive"
 fi
 

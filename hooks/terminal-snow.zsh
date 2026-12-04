@@ -19,7 +19,8 @@ __tsnow_precmd() {
     [[ $st == 0 ]] || k=fail
     # without zsh/datetime the line still needs a time first
     [[ -n $t ]] || t=$(date +%s.%N)
-    print -r -- "$t $k $((SECONDS - __tsnow_start))" >| "$f" 2>/dev/null
+    # a failed write stays quiet and doesn't trip errexit
+    { print -r -- "$t $k $((SECONDS - __tsnow_start))" >| "$f" } 2>/dev/null || :
   fi
   __tsnow_start=""
 }

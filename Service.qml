@@ -51,9 +51,8 @@ Item {
       albumPlaying: root.albumActive && !root.albumPaused,
       albumBySnow: root.albumActive && root.albumBySnow
     }) + "\n")
-    if (!root.stateIsPrivate) { root.stateIsPrivate = true; privateTimer.restart() }
+    privateTimer.restart()   // in case the write replaced the file
   }
-  property bool stateIsPrivate: false
   Timer { id: privateTimer; interval: 1000; onTriggered: root.privateState() }
   onThemeRgbChanged: save()
 

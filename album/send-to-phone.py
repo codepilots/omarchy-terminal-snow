@@ -30,9 +30,11 @@ iPhones can't take music over USB without Apple's own sync, so `usb` is
 Android only.
 """
 import concurrent.futures as cf
-import atexit, hashlib, http.client, ipaddress, json, os, re, secrets, shutil, socket, ssl, struct, subprocess, sys, tempfile, threading, time, traceback, urllib.parse
+import atexit, hashlib, http.client, ipaddress, json, os, re, secrets, shutil, socket, ssl, stat, struct, subprocess, sys, tempfile, threading, time, traceback, urllib.parse
 
-ALBUM = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "terminal-snow", "album")
+# A relative XDG_DATA_HOME is ignored, as the spec says (and as the service does).
+_data = os.environ.get("XDG_DATA_HOME") or ""
+ALBUM = os.path.join(_data if os.path.isabs(_data) else os.path.expanduser("~/.local/share"), "terminal-snow", "album")
 GROUP, PORT = "224.0.0.167", 53317
 ME = {"alias": "Terminal Snow", "version": "2.1", "deviceModel": "Linux", "deviceType": "headless",
       "fingerprint": secrets.token_hex(16), "port": PORT, "protocol": "https", "download": False}
@@ -92,7 +94,10 @@ def identity():
     `list`), never ours, and phones take any fingerprint in prepare-upload."""
     global CERT, KEY, CTX
     run = os.environ.get("XDG_RUNTIME_DIR") or ""
-    try: usable = os.path.isabs(run) and os.stat(run).st_uid == os.getuid() and os.access(run, os.W_OK | os.X_OK)
+    try:
+        st = os.lstat(run) if os.path.isabs(run) else None
+        usable = (st is not None and stat.S_ISDIR(st.st_mode) and st.st_uid == os.getuid()
+                  and not st.st_mode & 0o022 and os.access(run, os.W_OK | os.X_OK))
     except OSError: usable = False
     d = tempfile.mkdtemp(prefix="terminal-snow-", dir=run if usable else None)  # mode 700
     IDENTITY_DIRS.append(d)
@@ -153,7 +158,9 @@ class Link:
         self.timed_out.set()  # set before reading .sock: connect() checks it after setting .sock
         s = self.c.sock
         try:
-            if s: s.shutdown(socket.SHUT_RDWR)
+            # socket.socket's own shutdown: SSLSocket.shutdown() would also drop
+            # the TLS object, so a handshake racing the cut raised AttributeError.
+            if s: socket.socket.shutdown(s, socket.SHUT_RDWR)
         except Exception: pass
 
     def late(self):
@@ -220,9 +227,9 @@ def listen(seconds, found, lans, own):
         s.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, struct.pack("4sl", socket.inet_aton(GROUP), socket.INADDR_ANY))
         s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 1)
         s.sendto(json.dumps(dict(ME, announce=True)).encode(), (GROUP, PORT))
-        end = time.time() + seconds
-        while time.time() < end:
-            s.settimeout(max(0.05, end - time.time()))
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            s.settimeout(max(0.05, end - time.monotonic()))
             try: data, (ip, _) = s.recvfrom(65536)
             except socket.timeout: break
             if ip in own or not in_nets(ip, lans): continue
@@ -389,7 +396,10 @@ def send_usb(root):
     for i, f in enumerate(files, 1):
         out(progress=i, of=len(files), file=f["name"])
         r = subprocess.run(["gio", "copy", "--", f["path"], dest + f["name"]], capture_output=True, text=True, timeout=600)
-        if r.returncode != 0: raise SystemExit(f"{f['name']}: {r.stderr.strip()[:200] or 'copy failed'}")
+        # gio's message can quote the device's own strings: keep it off the panel
+        if r.returncode != 0:
+            print(r.stderr.strip()[:500], file=sys.stderr)
+            raise SystemExit(f"{f['name']}: the copy to the phone failed")
     out(done=True, where="Music/Terminal Snow Village")
 
 

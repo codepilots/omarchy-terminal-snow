@@ -21,11 +21,13 @@ __tsnow_precmd() {
      [ "${d#/}" != "$d" ] && [ -d "$d" ] && [ ! -L "$d" ] && [ -O "$d" ] &&
      [ ! -L "$f" ] && { [ ! -e "$f" ] || { [ -f "$f" ] && [ -O "$f" ]; }; }; then
     [ "$st" = 0 ] || k=fail
-    printf '%s %s %s\n' "${EPOCHREALTIME-}" "$k" "$((SECONDS - __tsnow_start))" > "$f" 2>/dev/null
+    # A failed write (read-only file, full tmpfs) must stay quiet and, under
+    # `set -e`, must not close the terminal.
+    { printf '%s %s %s\n' "${EPOCHREALTIME-}" "$k" "$((SECONDS - __tsnow_start))" > "$f"; } 2>/dev/null || :
   fi
   __tsnow_start=""
   # Without promptvars PS0 isn't expanded and would print our part literally.
-  shopt -q promptvars || PS0="${PS0//"$__tsnow_ps0"/}"
+  shopt -q promptvars || { local p0="${PS0-}"; PS0="${p0//"$__tsnow_ps0"/}"; }
   # It must run first to see the command's exit status. A prompt theme set
   # up after this file (starship, for one) puts its own hook in front, so
   # move this one back to the front for the next prompt.

@@ -1231,6 +1231,9 @@ Item {
   // Scans share a global limit (snow.acquireScan, at most Model.MAX_SCANS
   // at once) and a landing-cell budget (Model.cellBudget over every pane).
   property bool scanHeld: false
+  // The budget this scan was sized for: a window opening mid-scan lowers
+  // cellBudget, and must not make a valid scan decode to nothing.
+  property int scanBudget: 1000000
   function releaseScan() { if (pane.scanHeld) { pane.scanHeld = false; pane.snow.releaseScan() } }
   Process {
     id: scan
@@ -1254,7 +1257,7 @@ Item {
         if (text === pane.lastScan) { scanTimer.interval = Math.min(12000, scanTimer.interval + 3000); return }
         scanTimer.interval = 1200 // content is moving: look again soon
         pane.lastScan = text
-        var decoded = Model.decodeLedges(text, Model.cellBudget(pane.snow.paneCount))
+        var decoded = Model.decodeLedges(text, pane.scanBudget)
         // Only count it as typing when it looks like typing (see Model.typingChange).
         var typed = Model.typingChange(pane.scanOlder, pane.scanPrev, decoded, pane.lineCells)
         if (typed) { pane.changedAt = Date.now(); busyOff.restart() }
@@ -1274,6 +1277,7 @@ Item {
       pane.releaseScan() // a slot left over from a scan that never started
       if (!pane.snow.acquireScan()) { scanTimer.interval = Math.min(scanTimer.interval, 1500); return }
       pane.scanHeld = true
+      pane.scanBudget = Model.cellBudget(pane.snow.paneCount)
       scan.running = true
     }
   }

@@ -16,7 +16,9 @@ set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
 list="$here/album.json"
-dest="${XDG_DATA_HOME:-$HOME/.local/share}/terminal-snow/album"
+# A relative XDG_DATA_HOME is ignored, as the spec says (and as the service does).
+case "${XDG_DATA_HOME-}" in /*) data=$XDG_DATA_HOME ;; *) data=$HOME/.local/share ;; esac
+dest="$data/terminal-snow/album"
 from=""
 
 case "${1:-}" in
