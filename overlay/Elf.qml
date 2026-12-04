@@ -229,6 +229,7 @@ Item {
       Text {
         id: bubbleText
         anchors.centerIn: parent
+        textFormat: Text.PlainText
         text: elf.bubble
         color: "#2c3e50"
         font.pixelSize: Math.max(10, elf.u * 3.4)

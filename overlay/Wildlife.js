@@ -12,6 +12,26 @@
 
 function rnd(random, a, b) { return a + random() * (b - a) }
 
+// ---- the visit IPC -------------------------------------------------------------
+// `visit <kind>` adds one more; the next sync() trims back to the setting,
+// but until then the herd is capped so a loop of IPC calls can't pile up
+// animals (each one is stepped every frame).
+var VISIT_CAPS = { fox: ["foxCount", 12, "foxes"], penguin: ["penguinCount", 16, "penguins"],
+                   owl: ["owlCount", 10, "owls"], explorer: ["explorers", 6, "explorers"] }
+function visitLimit(kind, cfg) {
+  var c = VISIT_CAPS[kind]
+  if (!c) return Infinity
+  var n = Math.floor(Number(cfg && cfg[c[0]]))
+  if (!(n >= 1)) n = 1
+  return Math.min(c[1], n + 4)
+}
+// "" when one more `kind` may visit now, else the reply ("enough foxes").
+function visitAllowed(kind, current, cfg) {
+  var c = VISIT_CAPS[kind]
+  if (!c) return ""
+  return Number(current) < visitLimit(kind, cfg) ? "" : "enough " + c[2]
+}
+
 // ---- walkers (fox, penguin, Santa) --------------------------------------------
 
 function newWalker(F, s, i, cw, ch, random, kind, id) {

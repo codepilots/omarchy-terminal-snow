@@ -14,11 +14,14 @@
 
 import argparse
 import json
+import math
 import re
+import resource
 import subprocess
 import sys
 
 MAX_SIDE = 2000
+MAX_CELLS = 1000000  # w * h; the overlay's Model.PANE_CELLS
 
 
 def parse_ppm(data):
@@ -26,7 +29,7 @@ def parse_ppm(data):
     if not m:
         raise ValueError("not a P6 ppm")
     w, h, maxval = int(m.group(1)), int(m.group(2)), int(m.group(3))
-    if maxval != 255 or not (0 < w <= MAX_SIDE and 0 < h <= MAX_SIDE):
+    if maxval != 255 or not (0 < w <= MAX_SIDE and 0 < h <= MAX_SIDE and w * h <= MAX_CELLS):
         raise ValueError("unsupported ppm")
     px = data[m.end():m.end() + w * h * 3]
     if len(px) != w * h * 3:
@@ -176,7 +179,23 @@ def line_height(hold, w, h):
     return round(lag + max(-0.5, min(0.5, off)), 2)
 
 
+def no_core_dumps():
+    """A crash must never write the captured pixels to disk."""
+    try:
+        resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    except (ValueError, OSError):
+        pass
+
+
+def clamp_scale(v):
+    """grim -s, 0.01-1. The overlay picks coarse scales for huge windows."""
+    if math.isnan(v):
+        return 1 / 6
+    return max(0.01, min(1.0, v))
+
+
 def main(argv=None):
+    no_core_dumps()
     ap = argparse.ArgumentParser()
     ap.add_argument("--toplevel", required=True, help="Hyprland stableId (hex)")
     ap.add_argument("--scale", type=float, default=1 / 6)
@@ -195,13 +214,13 @@ def main(argv=None):
         assert len(rgb) == 3
     except Exception:
         rgb = (255, 255, 255)
-    scale = max(0.05, min(1.0, a.scale))
+    scale = clamp_scale(a.scale)
 
     if a.ppm:
         data = open(a.ppm, "rb").read()
     else:
         data = subprocess.run(
-            ["grim", "-T", a.toplevel, "-t", "ppm", "-s", f"{scale:.4f}", "-"],
+            ["grim", "-T", a.toplevel, "-t", "ppm", "-s", f"{scale:.6f}", "-"],
             capture_output=True, timeout=3, check=True).stdout
     w, h, px = parse_ppm(data)
     hold = bridge(holds(px, w, h, a.mode, rgb, a.tolerance), w, h, max(0, min(8, a.bridge)))

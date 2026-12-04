@@ -86,8 +86,11 @@ Item {
     y: -20
     width: pane.width * 1.8
     height: 1
-    emitRate: Math.max(0.5, pane.width / 100 * pane.preset.rate)
-    maximumEmitted: Math.ceil(emitRate * pane.life / 1000) + 20
+    // Scales with the window's width, capped (Model.emitBudget) so a huge
+    // window can't spawn unbounded particles.
+    readonly property var budget: Model.emitBudget(pane.width, pane.preset.rate, pane.life)
+    emitRate: budget.rate
+    maximumEmitted: budget.max
     lifeSpan: pane.life
     startTime: pane.life // start with a full sky
     size: pane.preset.size * pane.cfg.flakeScale
@@ -903,7 +906,12 @@ Item {
       pane.beginCarol()
     }
   }
-  Component.onDestruction: if (pane.carolling) pane.snow.finishCarol()
+  Component.onCompleted: pane.snow.paneCount++
+  Component.onDestruction: {
+    if (pane.carolling) pane.snow.finishCarol()
+    pane.releaseScan()
+    pane.snow.paneCount = Math.max(0, pane.snow.paneCount - 1)
+  }
 
   // Music notes drifting up from the choir.
   ParticleSystem { id: noteSystem; anchors.fill: parent; running: pane.running && pane.carolSinging }
@@ -911,6 +919,7 @@ Item {
     system: noteSystem
     fade: true
     delegate: Text {
+      textFormat: Text.PlainText
       text: ["\u266A", "\u266B", "\u266A", "\u266C"][Math.floor(Math.random() * 4)]
       color: "#ffd77a"
       style: Text.Outline
@@ -1219,18 +1228,25 @@ Item {
   }
 
 
+  // Scans share a global limit (snow.acquireScan, at most Model.MAX_SCANS
+  // at once) and a landing-cell budget (Model.cellBudget over every pane).
+  property bool scanHeld: false
+  function releaseScan() { if (pane.scanHeld) { pane.scanHeld = false; pane.snow.releaseScan() } }
   Process {
     id: scan
     command: [
       "nice", "-n", "15",
-      "/usr/bin/python3", pane.snow.ledgesScript,
+      // -I -B: isolated (no script-dir imports, no PYTHON* env), no .pyc writes.
+      "/usr/bin/python3", "-I", "-B", pane.snow.ledgesScript,
       "--toplevel", pane.stableId,
-      // grim -s counts in buffer pixels; aim for one pixel per cell.
-      "--scale", String(1 / (pane.cell * pane.monitorScale)),
+      // grim -s counts in buffer pixels: one pixel per cell, coarser cells
+      // for huge windows so the grid fits the budget (Model.scanScale).
+      "--scale", String(Model.scanScale(pane.width, pane.height, pane.monitorScale, pane.snow.paneCount)),
       "--mode", pane.cfg.settle === "colour" ? "colour" : "text",
       "--rgb", pane.cfg.settleRgb.join(","),
       "--tolerance", String(pane.cfg.settleTolerance)
     ].concat(pane.cfg.settleOnBottom ? ["--ground"] : [])
+    onRunningChanged: if (!running) pane.releaseScan()
     stdout: StdioCollector {
       onStreamFinished: {
         // Unchanged window contents (the usual case): nothing to redo, and
@@ -1238,7 +1254,7 @@ Item {
         if (text === pane.lastScan) { scanTimer.interval = Math.min(12000, scanTimer.interval + 3000); return }
         scanTimer.interval = 1200 // content is moving: look again soon
         pane.lastScan = text
-        var decoded = Model.decodeLedges(text)
+        var decoded = Model.decodeLedges(text, Model.cellBudget(pane.snow.paneCount))
         // Only count it as typing when it looks like typing (see Model.typingChange).
         var typed = Model.typingChange(pane.scanOlder, pane.scanPrev, decoded, pane.lineCells)
         if (typed) { pane.changedAt = Date.now(); busyOff.restart() }
@@ -1253,6 +1269,12 @@ Item {
     repeat: true
     triggeredOnStart: true
     running: pane.settling && pane.running
-    onTriggered: if (!scan.running) scan.running = true
+    onTriggered: {
+      if (scan.running) return
+      pane.releaseScan() // a slot left over from a scan that never started
+      if (!pane.snow.acquireScan()) { scanTimer.interval = Math.min(scanTimer.interval, 1500); return }
+      pane.scanHeld = true
+      scan.running = true
+    }
   }
 }
