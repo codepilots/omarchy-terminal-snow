@@ -27,7 +27,7 @@ const clients = [
   null, "junk"
 ]
 const panes = M.panesFor(clients, mon, pats)
-assert.deepStrictEqual(panes, [{ address: "0x1", stableId: "", x: 30, y: 38, w: 900, h: 1100 }])
+assert.deepStrictEqual(panes, [{ address: "0x1", stableId: "", x: 30, y: 38, w: 900, h: 1100, covered: false }])
 
 const special = M.panesFor([{ address: "s", class: "foot", workspace: { id: -98 }, at: [1920, 0], size: [5, 5] }],
   Object.assign({}, mon, { specialWorkspace: { id: -98 } }), pats)

@@ -30,7 +30,7 @@ Item {
   property var perchList: []
   property int tick: 0
   property int nextId: 1
-  readonly property bool live: wild.pane.settling && wild.pane.drift !== null && wild.pane.running
+  readonly property bool live: wild.pane.settling && wild.pane.drift !== null && wild.pane.live
   readonly property string key: [cfg.foxes, cfg.foxCount, cfg.owls, cfg.owlCount, cfg.penguins, cfg.penguinCount, cfg.seals, cfg.santa, cfg.explorers, wild.pane.villageOn].join("/")
   onKeyChanged: wild.sync()
 
