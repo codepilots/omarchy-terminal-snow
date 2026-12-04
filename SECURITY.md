@@ -94,7 +94,7 @@ A further adversarial review in four parts covered the in-shell service, panel a
   - Every text item is plain text.
 - **Docs:** this file and the README now list every process, file and network use, the full Remove steps, and that the hooks keep writing when the reactions are off.
 
-Not covered by a test: the QML-only parts (the scan limiter, the budget recorded per scan, the chmod, and the unit limits). These were checked by review, and the overlay was run in a sandbox.
+Not covered by a test: the QML-only parts (the scan limiter, the budget recorded per scan, the chmod, and the unit limits). These were checked by review and run live in a sandboxed overlay on three test windows: at most two captures ran at once, and the `visit` cap held.
 
 ### Outstanding minor issues
 
