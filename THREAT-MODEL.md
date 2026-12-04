@@ -15,22 +15,26 @@ Adversarial review of 0.28.3, 4 December 2026. The tables below describe the cod
 | N8: cancel before Accept | Fixed. A bounded /cancel is sent |
 | H1–H4, zsh arithmetic, empty EPOCHREALTIME | Fixed. A failed event write is silent and can't trip errexit either |
 | S3: state file growth | Fixed. Allow-listed keys and short values only; worst case about 3 KB |
-| S4: album socket in an unchecked runtime dir | Fixed for the directory (owner, not a symlink, mode). The reply line still has no cap (open, low) |
-| S5, S6, S7: undecoded paths, `$&` in names, relative XDG dirs | Fixed in the panel, service and helpers. Overlay `file://` decoding is still open (info) |
-| O1: title-change refresh storm | Fixed. Title events ignored; refreshes at least 200 ms apart. activewindowv2 on title change still counts (open, info) |
+| S4: album socket in an unchecked runtime dir | Fixed for the directory (owner, not a symlink, mode). The reply line has no cap: accepted, since Quickshell's SplitParser has no limit and only same-UID processes can reach the socket |
+| S5, S6, S7: undecoded paths, `$&` in names, relative XDG dirs | Fixed everywhere: panel, service, helpers and overlay; booklet and cover URLs encoded |
+| O1: title-change refresh storm | Fixed. Title events ignored, activewindowv2 only when the address changes, refreshes at least 200 ms apart |
 | O2: uncapped visit() | Fixed. Per-kind caps |
 | O3: memory with window area | Fixed. At most 2 scans at once; a 2.5M-cell total budget and 1M per window, recorded per scan; integer grid sizes; emitter caps |
-| O4: drawing over covering windows | Open (info) |
+| O4: drawing over covering windows | Fixed. Panes under a floating, pinned or special-workspace window fade out and pause (checked live) |
 | O5: core dumps | Fixed. LimitCORE=0 on both units and RLIMIT_CORE 0 in ledges.py; the helper runs `python3 -I -B` |
 | Speech bubbles as rich text | Fixed. Every overlay Text is plain text |
+| Hyprland socket path, class-pattern matching cost | Fixed. Validated path; linear-time glob on the first 256 characters |
+| Device names with control or bidi characters; virtual interfaces swept | Fixed. Stripped; virtual interfaces skipped by name |
+| Dev-tool items (album_art, el.py, album_booklet, album_excerpts) | Fixed |
+| File sizes read before limits | Accepted. FileView can't check size first; same-user files |
 | Album unit limits | Fixed. MemoryMax=512M, CPUQuota=100%, PartOf the session |
 | State file mode | Fixed. chmod 600 after each save burst |
 | D1–D3: docs | Fixed in README, SECURITY.md and manifest.json |
 | X0: fix not on public main | Closed when 0.28.4 is pushed |
-| X1: mutable-HEAD installs, no branch protection | Open (a GitHub setting) |
-| X2: old ElevenLabs commits still served | Open (needs GitHub Support, or accept it) |
-| X3: provenance notes in BACKLOG and history | Open (docs) |
-| X4, X5: licence trailer, mutable release | Open (info) |
+| X1: mutable-HEAD installs, no branch protection | Partly fixed. Rulesets block force-push and deletion of main and changes to album-* tags. Installs still follow HEAD, and commits aren't signed |
+| X2: old ElevenLabs commits still served | Open. Needs GitHub Support; the request is drafted |
+| X3: provenance notes in BACKLOG and history | Fixed. README credits, BACKLOG and el.py record the replacement and the rewrite |
+| X4, X5: licence trailer, mutable release | Fixed. LICENSE is plain MIT; new releases are immutable (album-1 predates the setting, and its SHA pins still protect it) |
 
 ## Threat model
 

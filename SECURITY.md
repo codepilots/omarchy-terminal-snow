@@ -96,36 +96,48 @@ A further adversarial review in four parts covered the in-shell service, panel a
 
 Not covered by a test: the QML-only parts (the scan limiter, the budget recorded per scan, the chmod, and the unit limits). These were checked by review and run live in a sandboxed overlay on three test windows: at most two captures ran at once, and the `visit` cap held.
 
+### Remaining items closed (also 0.28.4)
+
+- **Windows on top:** when another window covers a snowy terminal (a floating or pinned window, or the special workspace), the overlay now fades that terminal's snow out and pauses it. Before, the drifts traced the hidden text over the covering window, which showed up in screen shares.
+- **Paths:** the overlay's own paths and the booklet and cover links are decoded or percent-encoded, so an install or data path containing spaces, `#`, `?` or `%` works.
+- **Hyprland socket:** its path is built only from an absolute runtime directory and a well-formed instance signature; otherwise the cursor isn't tracked.
+- **Window-class patterns:** they're matched in linear time on the first 256 characters of a class, so no pattern and class can make matching slow.
+- **Focus events:** a focused window changing its title no longer triggers refreshes.
+- **Phone names:** control and format characters, bidi overrides included, are removed from device names, models and types.
+- **Which networks are searched:** container, VM and VPN interfaces (`docker`, `br-`, `veth`, `virbr`, `wg`, `tun`, `tailscale` and the like) are skipped.
+- **Dev tools:**
+  - `album_art.py` accepts only `https://` image URLs, with a timeout and a size cap.
+  - `el.py` reports a failed `op read`.
+  - `album_booklet.py` checks its numbers and slugs.
+  - `album_excerpts.py` keeps the cover, booklet and art pins when it rewrites `album.json`.
+- **Repository:**
+  - `main` can't be force-pushed or deleted, and the `album-*` tags can't be moved or deleted.
+  - New releases are immutable.
+  - `LICENSE` is plain MIT, with the asset credits in the README.
+  - The README and backlog now record that the early ElevenLabs audio was replaced and the history rewritten.
+
 ### Outstanding minor issues
 
-These are low-risk suggestions from the review, not yet done. None has a known way to be exploited today.
+These are low-risk items still open, or accepted with a reason. None has a known way to be exploited.
 
-Hooks and service:
+Shell hooks:
 - **Pipeline exit codes:** the bash hook resets `PIPESTATUS` before a prompt theme reads it, so a prompt that shows each pipeline command's exit code sees only the last one. `$?` is correct.
 - **starship:** with starship 1.27, the bash hook's prompt function runs twice per prompt, and the second run does nothing. The same happens with a bash 5.1+ `PROMPT_COMMAND` array, where only the first element is rearranged.
 - **Old hook in open shells:** a shell that loaded the old (0.28.0 and earlier) bash hook keeps its DEBUG trap after re-sourcing, until you open a new shell.
+
+Service and overlay:
 - **Album with the snow:** if the first `systemctl is-active` check never completes, the album won't follow the snow for that session.
-- **Booklet link:** the booklet `file://` URL in `Panel.qml` isn't percent-encoded, so a data directory with `#`, `?` or `%` in its name breaks the link.
+- **Memory with many windows:** every snowing window runs its own drawing worker. The capture grids share a budget, but the workers' own memory grows with the number of windows, up to the overlay's 900 MB limit.
+- **mpv's reply line:** the album's control-socket reader has no line-length cap, because Quickshell's line parser has no limit setting. Accepted: the socket sits in your private runtime directory, so only your own processes can reach it.
+- **File sizes:** the state and event files are read in full before their size limits apply, because Quickshell's FileView can't check a size first. Accepted: both files are yours.
 
-Overlay:
-- **Window-class patterns:** these are built from your settings but matched against any app's class. Merging repeated `*` and testing only the first 256 characters of a class would rule out slow matching.
-- **File sizes:** the state and event files are read in full before their size limits apply. Both are yours, so the risk is low.
-- **Paths with spaces:** in `overlay/shell.qml`, the overlay's own `file://` paths aren't URL-decoded, so an install path with spaces would break the capture helper and sounds. (The panel's helper paths are decoded since 0.28.4.)
-- **Hyprland socket path:** it is built from environment variables without the checks `Model.runtimeFile` applies. It fails safely today.
-- **Memory with many windows:** every snowing window runs its own drawing worker. Many terminal-like windows could push memory towards the overlay's 900 MB limit.
-
-Phone search and dev tools:
-- **Device names:** a phone's name, model and type come from the device itself. They're shown as plain text, but control and bidirectional characters aren't stripped, and with trust on first use a device can name itself after your phone. Only the public album is ever sent.
-- **Which networks it scans:** the search sweeps every private network interface, including container bridges and VPNs. It could be limited to the default route or to Wi-Fi.
-- **Focus changes:** a focused window that keeps changing its title still triggers Hyprland's active-window event, which the overlay acts on at most every 200 ms.
-- **mpv's reply line:** the album's control-socket reader has no line-length cap. The socket is only reachable in your private runtime directory.
-- **Updates aren't pinned:** `omarchy plugin update` installs the repository's latest commit, not the commit the marketplace reviewed.
-- **Old commits on GitHub:** two commits from before the audio was re-made (when the carols and effects came from ElevenLabs) are still served by GitHub, though no branch contains them.
+Network:
+- **Which networks it scans:** the search sweeps every private network on a real interface (wired or Wi-Fi). Virtual interfaces are skipped by name, so an unusually named bridge or tunnel would still be swept.
 - **Older curl:** `--max-filesize` only stops a stream with no stated length on curl 8.4 or later. Older curl still rejects the file, but only after it has fully downloaded.
-- **Dev tools:**
-  - `tools/album_art.py` should accept only `https://` image URLs and set a timeout.
-  - `tools/el.py` drops `op read` errors without a message.
-  - `tools/album_booklet.py` could cast the track and bpm numbers with `int()`.
+
+Repository:
+- **Updates aren't pinned:** `omarchy plugin update` installs the repository's latest commit, not the commit the marketplace reviewed. `main` can't be rewritten, but commits and tags aren't signed.
+- **Old commits on GitHub:** two commits from before the audio was re-made (when the carols and effects came from ElevenLabs) are still served by GitHub, though no branch contains them. Removing them needs GitHub Support; a request has been prepared.
 
 ## Tests
 
