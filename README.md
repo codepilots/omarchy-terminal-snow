@@ -25,7 +25,7 @@ It is a click-through overlay, so you can even try it on other applications if y
 - PipeWire's `pw-play`, for the animal and Santa sounds. Omarchy includes it. Without it, those sounds are simply skipped.
 - `mpv`, only for the optional village album. Omarchy includes it, and its `mpv-mpris` script, which puts the album in the bar's media controls.
 
-There are no other dependencies, no network access while running, and nothing runs as root.
+There are no other dependencies and nothing runs as root. It goes on the network only when you ask: Download and Send to a phone on the Album tab.
 
 ## Install
 
@@ -42,19 +42,29 @@ You can also install it from the plugin marketplace. Then:
 
 ```sh
 omarchy plugin remove io.github.codepilots.terminal-snow
-rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/terminal-snow.json"   # optional: saved on/off state
 ```
 
-Disabling or removing the plugin stops the overlay within a few seconds. The album, if it's playing, stops when you remove the plugin; after a disable it keeps playing until you stop it from the bar's media controls (or `systemctl --user stop terminal-snow-album.service`). The overlay runs as a transient systemd user unit, `terminal-snow-overlay.service`, created with `systemd-run` when you switch the snow on. No unit file is written, so nothing is left in `~/.config/systemd`. The plugin only changes its own entry in `shell.json`, and only when you change a setting.
+To remove everything it left behind as well (all optional):
+
+```sh
+systemctl --user stop terminal-snow-album.service                  # if the album is still playing
+rm -rf "${XDG_DATA_HOME:-$HOME/.local/share}/terminal-snow"        # the downloaded album
+rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/terminal-snow.json"   # on/off state and a copy of your settings
+rm -rf "${XDG_STATE_HOME:-$HOME/.local/state}/terminal-snow"       # LocalSend identity from 0.28.3 and earlier (no longer used)
+```
+
+Then delete the `source …/hooks/terminal-snow.*` line from your shell config if you added one; otherwise every new shell reports the missing file.
+
+Disabling or removing the plugin stops the overlay within a few seconds. The album, if it's playing, stops when you remove the plugin while it's enabled; after a disable it keeps playing until you stop it from the bar's media controls (or `systemctl --user stop terminal-snow-album.service`). The overlay runs as a transient systemd user unit, `terminal-snow-overlay.service`, created with `systemd-run` when you switch the snow on. No unit file is written, so nothing is left in `~/.config/systemd`. The plugin only changes its own entry in `shell.json`, and only when you change a setting.
 
 ## Privacy and permissions
 
 - **Window capture:** to find where snow can settle, the overlay captures each matching window every few seconds with `grim -T <window>`. It captures at a reduced size of one pixel per 4×4-pixel cell. A local Python helper turns the image into ledge positions.
-- **Nothing is saved or sent.** Images go straight from `grim` into that helper and are never written to disk or sent over the network.
-- **Which windows:** only windows whose class matches the Windows tab list are captured. The default list covers foot, Alacritty, kitty, Ghostty and Omarchy's TUIs.
+- **Nothing is saved or sent.** Images go straight from `grim` into that helper and are never written to disk or sent over the network. Core dumps are switched off for the overlay and the helper, so a crash can't write a capture to disk either.
+- **Which windows:** only windows whose class matches the Windows tab list are captured. The default list covers foot, Alacritty, kitty, Ghostty and Omarchy's TUIs. An app chooses its own class, so an app that calls itself `foot` is captured too.
 - **Mouse pointer:** the snow blower reads the pointer position from Hyprland's socket, and only while the blower is on.
-- **Friends' names:** the names the elves gossip about are a setting, kept in your `shell.json`.
-- **Send to a phone only talks to your local network when you ask.** The search button sends one LocalSend announcement to the multicast group and one request to each address on your private local networks, up to a /22 (1,022 addresses) each (not the tailnet), and lists the phones that answer. Nothing is sent until you pick a phone and it accepts.
+- **Friends' names:** the names the elves gossip about are a setting, kept in your `shell.json` and copied, with the other settings, into the overlay's state file (`~/.local/state/terminal-snow.json`, readable only by you).
+- **Send to a phone only talks to your local network when you ask.** The search button sends one LocalSend announcement to the multicast group and one request to each address on your private local networks, up to a /22 (1,022 addresses) each (not the tailnet), and lists the phones that answer (at most 32). Nothing is sent until you pick a phone and it accepts. Each search or send uses a throwaway LocalSend identity, made fresh and deleted when it finishes, so phones and other devices can't recognise the laptop from one network to the next.
 - **The village album is the only download, and only on request.** Nothing is fetched until you click Download on the Album tab (or run `album/get-album.sh`). It then fetches twelve MP3s plus cover art, lyrics and liner notes, about 66 MB, from this plugin's GitHub release with `curl`, over HTTPS only. Each file is checked against the size and SHA-256 in `album/album.json` before it is used, and a download that runs past its expected size, stalls, or is redirected off HTTPS is stopped and deleted. `album.json` ships with the plugin's code, so a swapped file on the release or in transit is rejected. They go in `~/.local/share/terminal-snow/album`. To delete them, run `album/get-album.sh --remove`.
 
 Security review notes, what was fixed and the minor issues still open: [SECURITY.md](SECURITY.md).
@@ -105,7 +115,8 @@ source ~/.config/omarchy/plugins/io.github.codepilots.terminal-snow/hooks/termin
 
 - **What counts:** only commands that run for at least 3 seconds (bash needs 4.4 or later; the bash hook times commands through `PS0`, so a prompt theme that replaces `PS0` after it turns the bash timing off). Set `TERMINAL_SNOW_MIN_SECONDS` to change that.
 - **How it works:** the hook writes one line, the time, `ok` or `fail`, and the duration, to `$XDG_RUNTIME_DIR/terminal-snow-event`. Nothing else is recorded, and no extra process is started per command. It writes only inside that private runtime directory (it must be yours), never follows a symlink, and does nothing if `XDG_RUNTIME_DIR` isn't set.
-- **To stop it:** turn off "Cheer commands" on the Village tab, or remove the line from your shell config.
+- **To stop it:** remove the line from your shell config. Turning off "Cheer commands" on the Village tab only stops the elves reacting; the hook still writes the line.
+- **It stays out of the way:** it works under `set -e`, `set -u` (zsh: `errexit`, `nounset`) and any `IFS`, never closes the shell if the write fails, and with `shopt -u promptvars` it simply does nothing.
 
 ## CPU
 

@@ -2,15 +2,15 @@
   "schemaVersion": 1,
   "id": "io.github.codepilots.terminal-snow",
   "name": "Terminal Snow",
-  "version": "0.28.3",
+  "version": "0.28.4",
   "author": "Autumn Thomson",
   "license": "MIT",
   "description": "Your ultimate Omarchy plugin for festive cheer. Snow falls over your terminals and settles on the text, then drifts, slides off in little avalanches and turns to icicles. Switch on a twinkling forest, reindeer, an elf village that sings carols, foxes, owls, penguins, seals and visits from Santa, plus a snow blower for when you need to see what you're working on.",
   "categories": [
     "Fun"
   ],
-  "homepage": "",
-  "repository": "",
+  "homepage": "https://github.com/codepilots/omarchy-terminal-snow",
+  "repository": "https://github.com/codepilots/omarchy-terminal-snow",
   "keywords": [
     "snow",
     "winter",
@@ -142,7 +142,7 @@
           "colour"
         ],
         "defaultValue": "off",
-        "description": "Off lets snow fall straight through. Text lands it on anything that isn't the terminal background: letters, box lines, borders. Colour lands it only on pixels close to the settle colour. Settling takes a small, scaled-down capture of each terminal window every 3 seconds (grim, in memory only, never saved)."
+        "description": "Off lets snow fall straight through. Text lands it on anything that isn't the terminal background: letters, box lines, borders. Colour lands it only on pixels close to the settle colour. Settling takes a small, scaled-down capture of each terminal window every 1 to 12 seconds, more often while it changes (grim, in memory only, never saved)."
       },
       {
         "key": "settleColour",
@@ -529,7 +529,7 @@
         "type": "string",
         "label": "Friends the elves talk about",
         "defaultValue": "",
-        "description": "Comma-separated names. Kept in shell.json only."
+        "description": "Comma-separated names. Kept in shell.json and the overlay's private state file."
       },
       {
         "key": "elfGym",

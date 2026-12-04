@@ -6,12 +6,19 @@ Please open an issue at https://github.com/codepilots/omarchy-terminal-snow/issu
 
 ## What the plugin touches
 
-Terminal Snow runs as your user and needs no root access. What it reads, writes, starts and fetches is listed under "Privacy and permissions" in the README. In short:
+Terminal Snow runs as your user and needs no root access. What it reads, writes, starts and fetches is listed under "Privacy and permissions" in the README. In full:
 
-- **Processes it starts:** two transient user units, the overlay and the album player (mpv).
+- **Processes it starts:**
+  - Two transient user units: the overlay (Quickshell, with `grim` and `python3 -I -B ledges.py` for captures and `pw-play` for sounds) and the album player (`mpv`). Both have memory limits and core dumps switched off.
+  - From the panel, only when you click: `album/get-album.sh` (`curl`, `jq`, `sha256sum`), `album/send-to-phone.py` (`openssl`, `ip`, and `gio` for USB phones), and `xdg-open` for the booklet and the album folder.
 - **Screen captures:** it captures terminal windows to find the text, in memory only.
-- **Files it writes:** a state file in `~/.local/state`, one event file in `$XDG_RUNTIME_DIR` (if you use the shell hooks), and the album in `~/.local/share` once you download it.
+- **Files it writes:**
+  - The state file `~/.local/state/terminal-snow.json` (mode 0600; it holds a copy of your settings).
+  - In `$XDG_RUNTIME_DIR`: the event file (if you use the shell hooks), the album's control socket, and a throwaway LocalSend identity while a phone search or send runs.
+  - The album in `~/.local/share/terminal-snow/album` once you download it, and the album files on your phone when you send them.
 - **Network:** two things only, and both only when you ask. The album download comes from this repo's GitHub release. The phone search and send use LocalSend on your local network.
+
+The full attack-surface inventory, with every check and the risk left over, is in [THREAT-MODEL.md](THREAT-MODEL.md).
 
 ## Review, December 2026 (0.28.1 to 0.28.3)
 
@@ -52,6 +59,43 @@ After that, the whole plugin had an independent code review in three parts: the 
   - Sourcing it twice is harmless.
 - **Ledge data** (`overlay/ledges.py`, `Model.decodeLedges`). After the 40,000-cell cap, a neighbour that was cut off is dropped, so snow can't flow into cells that no longer exist. The decode size limit was raised to fit the largest real output.
 
+## Second review, December 2026 (0.28.4)
+
+A further adversarial review in four parts covered the in-shell service, panel and hooks; the phone search, send and download; the overlay and its capture helper; and the supply chain, history and documentation. Each fix below comes with a test that fails on 0.28.3, unless the note says it doesn't have one. A fresh reviewer then checked the fixes, and its findings were fixed and checked again.
+
+- **Sending to a phone:**
+  - The overall deadline now also covers connecting and the TLS handshake. Before this, a device that stalled the handshake past the deadline could get round the 0.28.3 limit and keep the helper running indefinitely.
+  - Errors are reported as fixed messages, so a device can't put its own text in the panel.
+  - Cancelling while the phone shows Accept now tells the phone.
+- **Phone search:**
+  - One deeply nested announcement could end the search (Python raises `RecursionError`, not a JSON error). Now it's ignored.
+  - Devices off your networks no longer count towards the 64-announcement limit.
+  - At most 32 phones are listed.
+- **No tracking identity:** the LocalSend identity used to be one certificate kept for ten years, which a device on any network could recognise. Each search and each send now makes a fresh one in a private temporary directory and deletes it at the end.
+- **USB phones:**
+  - Storage names `.` and `..` and names with control characters are refused.
+  - Only real `gio` mount lines count.
+  - `gio`'s error text, which can quote the device's own strings, goes to the log instead of the panel.
+- **Shell hooks:**
+  - With `set -e`, a failing test such as `[ -f x ] && …` closed the terminal. Now it doesn't.
+  - Under `set -u` with no `XDG_RUNTIME_DIR`, every prompt printed an error and the rest of `PROMPT_COMMAND` stopped running. That's fixed too.
+  - They also cope with an `IFS` containing digits, `promptvars` switched off, a failed write, and a `TERMINAL_SNOW_MIN_SECONDS` that isn't a number. zsh used to evaluate that variable as arithmetic, which can run commands, so it must now be digits.
+- **Settings and state file:**
+  - Only known settings with short values are saved or accepted over IPC. Before, 16 long values pushed the state file past the 16 KB its readers accept, and the overlay then silently ignored every change.
+  - The state file is now readable only by you.
+  - Relative `XDG_*` directories are ignored, as the XDG spec says.
+- **Album player:** it refuses a runtime directory that isn't yours or that others can write to, so another user can't take over its control socket. It now has memory and CPU limits too.
+- **Overlay:**
+  - Window title changes, which any app or web page can make, no longer trigger refreshes, and refreshes are throttled.
+  - The `visit` IPC can no longer add animals without limit.
+  - At most two captures run at once, and window grids share a budget of 2.5 million cells (at most 1 million per window), so very large windows can't run the overlay out of memory.
+  - Core dumps are off, so a crash can't write a capture to disk.
+  - The capture helper runs in Python's isolated mode.
+  - Every text item is plain text.
+- **Docs:** this file and the README now list every process, file and network use, the full Remove steps, and that the hooks keep writing when the reactions are off.
+
+Not covered by a test: the QML-only parts (the scan limiter, the budget recorded per scan, the chmod, and the unit limits). These were checked by review, and the overlay was run in a sandbox.
+
 ### Outstanding minor issues
 
 These are low-risk suggestions from the review, not yet done. None has a known way to be exploited today.
@@ -60,26 +104,23 @@ Hooks and service:
 - **Pipeline exit codes:** the bash hook resets `PIPESTATUS` before a prompt theme reads it, so a prompt that shows each pipeline command's exit code sees only the last one. `$?` is correct.
 - **starship:** with starship 1.27, the bash hook's prompt function runs twice per prompt, and the second run does nothing. The same happens with a bash 5.1+ `PROMPT_COMMAND` array, where only the first element is rearranged.
 - **Old hook in open shells:** a shell that loaded the old (0.28.0 and earlier) bash hook keeps its DEBUG trap after re-sourcing, until you open a new shell.
-- **Runtime directory permissions:** the hooks check that `$XDG_RUNTIME_DIR` is yours, but not that it isn't group- or world-writable. It is 0700 on standard systems.
-- **Album player limits:** the album player unit has no memory or CPU limits, unlike the overlay. mpv is also given file paths without a preceding `--`. Those paths are always absolute.
 - **Album with the snow:** if the first `systemctl is-active` check never completes, the album won't follow the snow for that session.
 - **Booklet link:** the booklet `file://` URL in `Panel.qml` isn't percent-encoded, so a data directory with `#`, `?` or `%` in its name breaks the link.
-- **Setting lengths:** settings set over IPC are capped at 1024 characters. Tighter limits for individual keys would keep `shell.json` small.
 
 Overlay:
 - **Window-class patterns:** these are built from your settings but matched against any app's class. Merging repeated `*` and testing only the first 256 characters of a class would rule out slow matching.
-- **Speech bubbles:** elf and Santa bubbles, which can show your `elfFriends` names, should set `textFormat: Text.PlainText`.
 - **File sizes:** the state and event files are read in full before their size limits apply. Both are yours, so the risk is low.
-- **Paths with spaces:** in `overlay/shell.qml`, the overlay's own `file://` paths aren't URL-decoded, so an install path with spaces would break the capture helper and sounds.
+- **Paths with spaces:** in `overlay/shell.qml`, the overlay's own `file://` paths aren't URL-decoded, so an install path with spaces would break the capture helper and sounds. (The panel's helper paths are decoded since 0.28.4.)
 - **Hyprland socket path:** it is built from environment variables without the checks `Model.runtimeFile` applies. It fails safely today.
 - **Memory with many windows:** every snowing window runs its own drawing worker. Many terminal-like windows could push memory towards the overlay's 900 MB limit.
-- **Ledge grid size:** `decodeLedges` could also require whole-number grid sizes.
 
 Phone search and dev tools:
 - **Device names:** a phone's name, model and type come from the device itself. They're shown as plain text, but control and bidirectional characters aren't stripped, and with trust on first use a device can name itself after your phone. Only the public album is ever sent.
 - **Which networks it scans:** the search sweeps every private network interface, including container bridges and VPNs. It could be limited to the default route or to Wi-Fi.
-- **USB phones:** the storage name from the phone goes into the copy path with `/` left unescaped (`quote(..., safe='')` would fix that).
-- **Key folder permissions:** the LocalSend key directory isn't re-tightened to 0700 if it already exists. The key itself is created 0600.
+- **Focus changes:** a focused window that keeps changing its title still triggers Hyprland's active-window event, which the overlay acts on at most every 200 ms.
+- **mpv's reply line:** the album's control-socket reader has no line-length cap. The socket is only reachable in your private runtime directory.
+- **Updates aren't pinned:** `omarchy plugin update` installs the repository's latest commit, not the commit the marketplace reviewed.
+- **Old commits on GitHub:** two commits from before the audio was re-made (when the carols and effects came from ElevenLabs) are still served by GitHub, though no branch contains them.
 - **Older curl:** `--max-filesize` only stops a stream with no stated length on curl 8.4 or later. Older curl still rejects the file, but only after it has fully downloaded.
 - **Dev tools:**
   - `tools/album_art.py` should accept only `https://` image URLs and set a timeout.
