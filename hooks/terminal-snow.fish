@@ -6,7 +6,10 @@
 function __tsnow_postexec --on-event fish_postexec
     set -l st $status
     set -l min 3
-    set -q TERMINAL_SNOW_MIN_SECONDS; and set min $TERMINAL_SNOW_MIN_SECONDS
+    # a whole number of seconds, or the default
+    set -q TERMINAL_SNOW_MIN_SECONDS
+    and string match -qr '^[0-9]{1,9}$' -- "$TERMINAL_SNOW_MIN_SECONDS"
+    and set min $TERMINAL_SNOW_MIN_SECONDS
     test (math "$CMD_DURATION / 1000") -ge $min; or return
     set -q XDG_RUNTIME_DIR; or return
     set -l d $XDG_RUNTIME_DIR
