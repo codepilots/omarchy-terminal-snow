@@ -23,12 +23,14 @@ then {"done": true} or {"error": "..."}.
 
 LocalSend's certificates are self-signed; `send` pins the certificate the
 phone presented during `list` (its SHA-256 is part of the ID) and refuses a
-different one. Phones also ask for ours: a self-signed one is made once with
-openssl in ${XDG_STATE_HOME:-~/.local/state}/terminal-snow/ (key mode 600). iPhones can't take music over USB without Apple's own sync, so
-`usb` is Android only.
+different one. Phones also ask for ours: a throwaway self-signed one is made
+with openssl for each run (valid a day, in a private temp dir under
+$XDG_RUNTIME_DIR, deleted at exit), so it can't follow us between networks.
+iPhones can't take music over USB without Apple's own sync, so `usb` is
+Android only.
 """
 import concurrent.futures as cf
-import hashlib, http.client, ipaddress, json, os, re, secrets, socket, ssl, struct, subprocess, sys, threading, time, urllib.parse
+import atexit, hashlib, http.client, ipaddress, json, os, re, secrets, shutil, socket, ssl, struct, subprocess, sys, tempfile, threading, time, traceback, urllib.parse
 
 ALBUM = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "terminal-snow", "album")
 GROUP, PORT = "224.0.0.167", 53317
@@ -43,6 +45,7 @@ PREPARE_DEADLINE = 150       # s: covers the owner tapping Accept (120 s read ti
 UPLOAD_SLACK = 60            # s per file, plus the file's size at ...
 UPLOAD_FLOOR_BPS = 256 * 1024  # ... 256 KB/s, far below any working Wi-Fi
 CANCEL_DEADLINE = 10         # s
+MAX_PHONES = 32              # LocalSend phones listed at most (a LAN full of responders can't flood the panel)
 
 
 def out(**kw):
@@ -68,33 +71,49 @@ def album_files():
 
 # ---- LocalSend ----------------------------------------------------------------
 
-STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "terminal-snow")
-CERT, KEY = os.path.join(STATE, "localsend-cert.pem"), os.path.join(STATE, "localsend-key.pem")
+CERT = KEY = CTX = None  # this run's identity, from identity()
+IDENTITY_DIRS = []
+
+
+def forget():
+    """Delete this run's throwaway identities (at exit, and in __main__'s finally)."""
+    while IDENTITY_DIRS: shutil.rmtree(IDENTITY_DIRS.pop(), ignore_errors=True)
+
+
+atexit.register(forget)
 
 
 def identity():
     """LocalSend phones want a client certificate (their fingerprint of us is
-    its SHA-256), so keep a self-signed one, made once with openssl."""
-    if not (os.path.exists(CERT) and os.path.exists(KEY)):
-        os.makedirs(STATE, mode=0o700, exist_ok=True)
-        old = os.umask(0o077)
-        try:
-            r = subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
-                                "-nodes", "-days", "3650", "-subj", "/CN=Terminal Snow", "-keyout", KEY, "-out", CERT],
-                               capture_output=True, text=True, timeout=30)
-        finally:
-            os.umask(old)
-        if r.returncode != 0: raise SystemExit("couldn't make a certificate for LocalSend (needs openssl)")
-    pem = open(CERT).read()
-    ME["fingerprint"] = hashlib.sha256(ssl.PEM_cert_to_DER_cert(pem)).hexdigest()
-
-
-def tls():
-    ctx = ssl.create_default_context()
+    its SHA-256). A long-lived one would be a tracking id announced on every
+    network, so each run makes a fresh one, valid a day, in a private temp dir
+    ($XDG_RUNTIME_DIR when usable: tmpfs, ours alone) that is deleted at exit.
+    Nothing depends on it lasting: `send` pins the phone's certificate (from
+    `list`), never ours, and phones take any fingerprint in prepare-upload."""
+    global CERT, KEY, CTX
+    run = os.environ.get("XDG_RUNTIME_DIR") or ""
+    try: usable = os.path.isabs(run) and os.stat(run).st_uid == os.getuid() and os.access(run, os.W_OK | os.X_OK)
+    except OSError: usable = False
+    d = tempfile.mkdtemp(prefix="terminal-snow-", dir=run if usable else None)  # mode 700
+    IDENTITY_DIRS.append(d)
+    cert, key = os.path.join(d, "cert.pem"), os.path.join(d, "key.pem")
+    old = os.umask(0o077)
+    try:
+        r = subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
+                            "-nodes", "-days", "1", "-subj", "/CN=Terminal Snow", "-keyout", key, "-out", cert],
+                           capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        r = None
+    finally:
+        os.umask(old)
+    if not r or r.returncode != 0: raise SystemExit("couldn't make a certificate for LocalSend (needs openssl)")
+    for f in (cert, key): os.chmod(f, 0o600)
+    ctx = ssl.create_default_context()  # made once per identity, shared by every connection
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE  # self-signed: pinned by hash instead
-    ctx.load_cert_chain(CERT, KEY)
-    return ctx
+    ctx.load_cert_chain(cert, key)
+    CERT, KEY, CTX = cert, key, ctx
+    ME["fingerprint"] = hashlib.sha256(ssl.PEM_cert_to_DER_cert(open(cert).read())).hexdigest()
 
 
 def local_nets():
@@ -115,33 +134,70 @@ def local_nets():
     return own, nets, lans
 
 
-def probe(ip, port=PORT, timeout=0.8):
-    """POST /register over HTTPS; returns (info, cert sha256, port) or None.
-    The whole exchange gets 3 x timeout: a peer that trickles bytes just
-    inside the per-read timeout is cut off by the watchdog."""
-    c = http.client.HTTPSConnection(ip, port, timeout=timeout, context=tls())
-    def cut():
-        s = c.sock
+class Link:
+    """One HTTPS connection to a peer under a total deadline: a watchdog cuts it
+    once `deadline` seconds have passed, whatever step it is in, so a peer that
+    trickles bytes inside the per-read timeout can't hold us. http.client's own
+    connect() only sets .sock after the TLS handshake (and detaches the plain
+    socket during it), so a cut during connect or handshake was lost: here the
+    TCP connect gets only the time left, and .sock is the TLS socket before
+    the handshake starts. Callers check() after each step."""
+    def __init__(self, ip, port, read_timeout, deadline):
+        self.addr, self.read_timeout, self.end = (ip, port), read_timeout, time.monotonic() + deadline
+        self.c = http.client.HTTPSConnection(ip, port, timeout=read_timeout, context=CTX)
+        self.timed_out = threading.Event()
+        self.dog = threading.Timer(deadline, self.cut)
+        self.dog.daemon = True  # a pending watchdog must never hold the process open
+
+    def cut(self):
+        self.timed_out.set()  # set before reading .sock: connect() checks it after setting .sock
+        s = self.c.sock
         try:
             if s: s.shutdown(socket.SHUT_RDWR)
         except Exception: pass
-    dog = threading.Timer(3 * timeout, cut)
-    dog.start()
+
+    def late(self):
+        return self.timed_out.is_set() or time.monotonic() >= self.end
+
+    def check(self):
+        if self.late(): raise TimeoutError("past the deadline")
+
+    def connect(self):
+        raw = socket.create_connection(self.addr, timeout=max(0.01, min(self.read_timeout, self.end - time.monotonic())))
+        try: self.c.sock = CTX.wrap_socket(raw, do_handshake_on_connect=False)
+        except BaseException: raw.close(); raise
+        self.check()
+        self.c.sock.do_handshake()
+        self.c.sock.settimeout(self.read_timeout)
+        self.check()
+
+    def __enter__(self):
+        self.dog.start()
+        return self
+
+    def __exit__(self, *exc):
+        self.dog.cancel()
+        self.c.close()
+
+
+def probe(ip, port=PORT, timeout=0.8):
+    """POST /register over HTTPS; returns (info, cert sha256, port) or None.
+    The whole exchange gets 3 x timeout (see Link)."""
     try:
-        c.connect()
-        cert = (c.sock.getpeercert(binary_form=True) if c.sock else None) or b""
-        c.request("POST", "/api/localsend/v2/register", json.dumps(ME), {"Content-Type": "application/json"})
-        r = c.getresponse()
-        body = r.read(65536)
-        if not cert or r.status != 200: return None
-        info = json.loads(body)
-        if not isinstance(info, dict): return None
-        return info, hashlib.sha256(cert).hexdigest(), port
+        with Link(ip, port, timeout, 3 * timeout) as l:
+            l.connect()
+            cert = l.c.sock.getpeercert(binary_form=True) or b""
+            l.c.request("POST", "/api/localsend/v2/register", json.dumps(ME), {"Content-Type": "application/json"})
+            r = l.c.getresponse()
+            l.check()
+            body = r.read(65536)
+            l.check()  # cut mid-body: a truncated reply is not an answer
+            if not cert or r.status != 200: return None
+            info = json.loads(body)
+            if not isinstance(info, dict): return None
+            return info, hashlib.sha256(cert).hexdigest(), port
     except Exception:
         return None
-    finally:
-        dog.cancel()
-        c.close()
 
 
 def announced_port(info):
@@ -151,8 +207,10 @@ def announced_port(info):
     return p if 1 <= p <= 65535 else PORT
 
 
-def listen(seconds, found):
-    """Announce on the multicast group, then collect replies and announcements."""
+def listen(seconds, found, lans, own):
+    """Announce on the multicast group, then collect replies and announcements
+    from other hosts on our own LANs (at most 64). Anyone can aim datagrams at
+    us, so others are dropped before they count, and no datagram can end it."""
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
     try:
         s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -167,8 +225,9 @@ def listen(seconds, found):
             s.settimeout(max(0.05, end - time.time()))
             try: data, (ip, _) = s.recvfrom(65536)
             except socket.timeout: break
+            if ip in own or not in_nets(ip, lans): continue
             try: info = json.loads(data)
-            except ValueError: continue
+            except (ValueError, RecursionError): continue  # RecursionError: '[' * 60000
             if isinstance(info, dict) and info.get("fingerprint") != ME["fingerprint"] and len(found) < 64:
                 found.setdefault(ip, info)
     except OSError:
@@ -186,8 +245,9 @@ def in_nets(ip, nets):
 def find_localsend():
     own, nets, lans = local_nets()
     heard = {}
-    with cf.ThreadPoolExecutor(256) as ex:
-        mc = ex.submit(listen, 2.5, heard)
+    ex = cf.ThreadPoolExecutor(256)
+    try:
+        mc = ex.submit(listen, 2.5, heard, lans, own)
         hosts = [str(h) for n in nets for h in n.hosts() if str(h) not in own]
         scanned = dict(zip(hosts, ex.map(probe, hosts)))
         mc.result()
@@ -196,12 +256,22 @@ def find_localsend():
         late = [ip for ip in heard if ip not in own and not scanned.get(ip) and in_nets(ip, lans)]
         for ip, res in zip(late, ex.map(lambda ip: probe(ip, announced_port(heard[ip]), timeout=2), late)):
             scanned[ip] = res
-    for ip, res in sorted(scanned.items()):
+    except BaseException:
+        ex.shutdown(wait=False, cancel_futures=True)  # cancelled: don't wait out ~1000 queued probes
+        raise
+    ex.shutdown()
+    phones = {}
+    for ip, res in scanned.items():
         if not res: continue
         info, cert, port = res
         if info.get("fingerprint") == ME["fingerprint"]: continue
-        yield {"id": f"localsend:{ip}:{port}:{cert}", "kind": "localsend", "name": str(info.get("alias") or ip)[:60],
-               "model": str(info.get("deviceModel") or "")[:40], "type": str(info.get("deviceType") or "")[:20]}
+        phones[ip] = {"id": f"localsend:{ip}:{port}:{cert}", "kind": "localsend", "name": str(info.get("alias") or ip)[:60],
+                      "model": str(info.get("deviceModel") or "")[:40], "type": str(info.get("deviceType") or "")[:20]}
+    # at most MAX_PHONES, preferring ones that announced themselves (a real
+    # LocalSend app does) over ones that only answered the sweep; by name
+    order = lambda ip: (phones[ip]["name"].casefold(), ipaddress.ip_address(ip))
+    keep = sorted(phones, key=lambda ip: (ip not in heard,) + order(ip))[:MAX_PHONES]
+    for ip in sorted(keep, key=order): yield phones[ip]
 
 
 def send_localsend(ip, port, cert):
@@ -210,45 +280,42 @@ def send_localsend(ip, port, cert):
     meta = {k: {"id": k, "fileName": f["name"], "size": f["size"], "fileType": f["type"], "sha256": f["sha256"]} for k, f in ids.items()}
 
     def exchange(method, path, deadline, body=None, headers=None, read_timeout=30):
-        """One request to the phone, bounded end to end: the pinned certificate
-        is checked, the reply body is capped at MAX_REPLY bytes, and a watchdog
-        cuts the connection once `deadline` seconds have passed in total, so a
-        peer that trickles bytes, sends an endless reply or reads our upload
-        very slowly can't keep the helper alive. Returns (status, body)."""
-        c = http.client.HTTPSConnection(ip, port, timeout=read_timeout, context=tls())
-        timed_out = threading.Event()
-        def cut():
-            timed_out.set()
-            s = c.sock
-            try:
-                if s: s.shutdown(socket.SHUT_RDWR)
-            except Exception: pass
-        dog = threading.Timer(deadline, cut)
-        dog.start()
+        """One request to the phone, bounded end to end (see Link): the pinned
+        certificate is checked, the reply body is capped at MAX_REPLY bytes,
+        and the whole request gets `deadline` seconds, so a peer that stalls
+        the handshake, trickles bytes, sends an endless reply or reads our
+        upload very slowly can't keep the helper alive. Errors become fixed
+        messages: the peer's own bytes (a status line, say) never reach the
+        panel. Returns (status, body)."""
+        link = Link(ip, port, read_timeout, deadline)
         try:
-            c.connect()
-            if hashlib.sha256((c.sock.getpeercert(binary_form=True) if c.sock else None) or b"").hexdigest() != cert:
-                raise SystemExit("the phone's certificate changed since it was found; search again")
-            c.request(method, path, body=body, headers=headers or {})
-            r = c.getresponse()
-            data = r.read(MAX_REPLY + 1)
-            if timed_out.is_set():  # cut mid-body: a truncated reply is not an answer
-                raise SystemExit("the phone took too long to answer; stopped")
-            if len(data) > MAX_REPLY:
-                raise SystemExit("the phone sent an oversized reply; stopped")
-            return r.status, data
-        except (OSError, http.client.HTTPException):
-            if timed_out.is_set():
-                raise SystemExit("the phone took too long to answer; stopped")
-            raise
-        finally:
-            dog.cancel()
-            c.close()
+            with link:
+                link.connect()
+                if hashlib.sha256(link.c.sock.getpeercert(binary_form=True) or b"").hexdigest() != cert:
+                    raise SystemExit("the phone's certificate changed since it was found; search again")
+                link.c.request(method, path, body=body, headers=headers or {})
+                r = link.c.getresponse()
+                link.check()
+                data = r.read(MAX_REPLY + 1)
+                link.check()  # cut mid-body: a truncated reply is not an answer
+                if len(data) > MAX_REPLY:
+                    raise SystemExit("the phone sent an oversized reply; stopped")
+                return r.status, data
+        except (OSError, http.client.HTTPException) as e:
+            if link.late(): raise SystemExit("the phone took too long to answer; stopped") from None
+            raise SystemExit("lost the connection to the phone; stopped" if isinstance(e, OSError)
+                             else "the phone sent an invalid reply; stopped") from None
 
     out(status="waiting", message="Accept on the phone")
     # the phone's owner has to tap Accept, hence the long wait for this one
-    status, body = exchange("POST", "/api/localsend/v2/prepare-upload", PREPARE_DEADLINE,
-                            json.dumps({"info": ME, "files": meta}), {"Content-Type": "application/json"}, read_timeout=120)
+    try:
+        status, body = exchange("POST", "/api/localsend/v2/prepare-upload", PREPARE_DEADLINE,
+                                json.dumps({"info": ME, "files": meta}), {"Content-Type": "application/json"}, read_timeout=120)
+    except KeyboardInterrupt:
+        # cancelled while the phone shows Accept: tell it (no session yet), briefly
+        try: exchange("POST", "/api/localsend/v2/cancel", CANCEL_DEADLINE, read_timeout=5)
+        except BaseException: pass
+        raise
     if status == 204: out(done=True); return
     if status != 200:
         raise SystemExit({403: "declined on the phone", 409: "the phone is busy with another transfer",
@@ -299,7 +366,8 @@ def find_usb():
         return
     seen = set()
     for block in re.split(r"\n(?=\S)", txt):
-        m = re.search(r"activation_root=(mtp://[^\s]+)", block) or re.search(r"default_location=(mtp://[^\s]+)", block)
+        # only gio's own field lines: a device name can contain "activation_root=..."
+        m = re.search(r"^\s*activation_root=(mtp://\S+)", block, re.M) or re.search(r"^\s*default_location=(mtp://\S+)", block, re.M)
         if not m or m.group(1) in seen: continue
         root = m.group(1).rstrip("/") + "/"
         seen.add(root)
@@ -312,10 +380,11 @@ def send_usb(root):
     files = album_files()
     subprocess.run(["gio", "mount", root], capture_output=True, timeout=30)  # no-op if already mounted
     ls = subprocess.run(["gio", "list", root], capture_output=True, text=True, timeout=30)
-    storages = [l for l in ls.stdout.splitlines() if l.strip()]
+    # storage names come from the device: a plain name only, quoted whole
+    storages = [l for l in ls.stdout.splitlines() if l.strip() and l not in (".", "..") and l.isprintable()]
     if ls.returncode != 0 or not storages:
         raise SystemExit("can't open the phone's storage: unlock it and choose 'File transfer' for USB")
-    dest = root + urllib.parse.quote(storages[0]) + "/Music/Terminal%20Snow%20Village/"
+    dest = root + urllib.parse.quote(storages[0], safe="") + "/Music/Terminal%20Snow%20Village/"
     subprocess.run(["gio", "mkdir", "-p", dest], capture_output=True, timeout=30)
     for i, f in enumerate(files, 1):
         out(progress=i, of=len(files), file=f["name"])
@@ -352,5 +421,9 @@ if __name__ == "__main__":
         raise
     except KeyboardInterrupt:
         out(error="cancelled"); sys.exit(1)
-    except Exception as e:
-        out(error=f"{type(e).__name__}: {e}"[:300]); sys.exit(1)
+    except Exception:
+        # details to stderr only: an exception's text can carry a peer's bytes
+        traceback.print_exc()
+        out(error="something unexpected went wrong; stopped"); sys.exit(1)
+    finally:
+        forget()
