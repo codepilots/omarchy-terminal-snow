@@ -18,7 +18,7 @@ function __tsnow_postexec --on-event fish_postexec
     set -l f $d/terminal-snow-event
     not test -L $f; or return
     if test -e $f
-        test -f $f; and test -O $f; or return
+        test -f $f; and test -O $f; and test -w $f; or return
     end
     set -l kind fail
     test $st -eq 0; and set kind ok
