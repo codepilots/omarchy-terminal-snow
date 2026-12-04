@@ -151,6 +151,10 @@ Item {
       wild.pane.snow.animalSound("sparkle", 0.6)
       return "ok"
     }
+    // Capped until the next sync() trims back to the settings (Wild.visitAllowed).
+    var herd = kind === "fox" ? wild.foxes : kind === "penguin" ? wild.penguins : kind === "owl" ? wild.owls : kind === "explorer" ? wild.explorers : null
+    var full = herd ? Wild.visitAllowed(kind, herd.length, wild.cfg) : ""
+    if (full !== "") return full
     if (kind === "fox" || kind === "penguin") {
       var j = Fauna.spawnCell(S, Math.random)
       if (j < 0) return "nowhere to stand"

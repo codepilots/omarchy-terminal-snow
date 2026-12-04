@@ -90,7 +90,7 @@ Item {
       x: -width * 0.3; y: -height
       width: hoText.implicitWidth + 12; height: hoText.implicitHeight + 6
       radius: 7; color: santa.sh("#fdfefe"); border.color: santa.sh("#c0392b"); border.width: 1
-      Text { id: hoText; anchors.centerIn: parent; text: santa.bubble; color: santa.sh("#c0392b"); font.bold: true; font.pixelSize: Math.max(11, santa.u * 3.6) }
+      Text { id: hoText; anchors.centerIn: parent; textFormat: Text.PlainText; text: santa.bubble; color: santa.sh("#c0392b"); font.bold: true; font.pixelSize: Math.max(11, santa.u * 3.6) }
     }
   }
 }

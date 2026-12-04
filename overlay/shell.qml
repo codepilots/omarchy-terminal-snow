@@ -282,17 +282,27 @@ ShellRoot {
   }
 
   // ---- window geometry -----------------------------------------------------
+  property real lastRefresh: 0
   function refresh() {
+    root.lastRefresh = Date.now()
     Hyprland.refreshToplevels()
     Hyprland.refreshMonitors()
     root.geometryTick++
   }
+  // Throttled, not debounced: a stream of events can neither postpone the
+  // refresh forever nor run it more than every 200 ms. Title changes are
+  // ignored (Model.refreshEvent): they never move a window.
   Connections {
     target: Hyprland
     enabled: root.snowing
-    function onRawEvent(event) { debounce.restart() }
+    function onRawEvent(event) {
+      if (!Model.refreshEvent(event ? event.name : "")) return
+      if (refreshSoon.running) return
+      refreshSoon.interval = Model.refreshDelay(Date.now(), root.lastRefresh)
+      refreshSoon.start()
+    }
   }
-  Timer { id: debounce; interval: 60; onTriggered: root.refresh() }
+  Timer { id: refreshSoon; interval: 60; onTriggered: root.refresh() }
   Timer {
     interval: 800
     repeat: true
@@ -300,6 +310,19 @@ ShellRoot {
     triggeredOnStart: true
     onTriggered: root.refresh()
   }
+
+  // ---- scan budget ----------------------------------------------------------
+  // At most Model.MAX_SCANS ledges.py captures at once across every window
+  // (a pane that can't get a slot tries again on its next tick), and the
+  // landing-cell budget is shared by the snowing windows (Model.cellBudget).
+  property int scansRunning: 0
+  property int paneCount: 0
+  function acquireScan() {
+    if (root.scansRunning >= Model.MAX_SCANS) return false
+    root.scansRunning++
+    return true
+  }
+  function releaseScan() { root.scansRunning = Math.max(0, root.scansRunning - 1) }
 
   // Debug probe: frame pacing (set TERMINAL_SNOW_FRAMES=1 to log).
   property var frameTimes: []

@@ -91,4 +91,47 @@ assert len(d["bases"]) == 40000, len(d["bases"])
 kept = set(d["bases"])
 assert all(v == -1 or v in kept for v in d["nbL"] + d["nbR"]), "dangling neighbour after the cap"
 assert len(text) <= 1200000, len(text)
+
+# the grid is capped at MAX_CELLS (each cell costs memory in the overlay too)
+import resource, subprocess
+assert L.MAX_CELLS == 1000000
+w, h = 1000, 1000
+assert L.parse_ppm(b"P6\n%d %d\n255\n" % (w, h) + bytes(w * h * 3))[:2] == (w, h), "at the cap"
+w, h = 1001, 1000
+try:
+    L.parse_ppm(b"P6\n%d %d\n255\n" % (w, h) + bytes(w * h * 3)); raise AssertionError("accepted > MAX_CELLS")
+except ValueError as e:
+    assert "unsupported" in str(e), e
+
+# grim -s: the overlay picks coarser scales for huge windows (down to 0.01)
+assert L.clamp_scale(0.25) == 0.25
+assert L.clamp_scale(0.02) == 0.02, "huge windows may scan coarser than the old 0.05 floor"
+assert L.clamp_scale(0.001) == 0.01
+assert L.clamp_scale(7) == 1.0
+assert L.clamp_scale(float("nan")) == 1 / 6
+assert L.clamp_scale(float("inf")) == 1.0
+
+# no core dumps: a crash must not write the captured pixels to disk.
+# Run main() in a child whose soft RLIMIT_CORE starts above 0.
+here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "overlay")
+soft, hard = resource.getrlimit(resource.RLIMIT_CORE)
+start = hard if hard != 0 else 0
+def raise_core():
+    resource.setrlimit(resource.RLIMIT_CORE, (start, hard))
+with tempfile.NamedTemporaryFile(suffix=".ppm") as f:
+    f.write(b"P6\n%d %d\n255\n" % (W, H) + img()); f.flush()
+    probe = ("import sys, resource, io, contextlib; sys.path.insert(0, %r); import ledges\n"
+             "print(resource.getrlimit(resource.RLIMIT_CORE)[0], file=sys.stderr)\n"
+             "with contextlib.redirect_stdout(io.StringIO()): ledges.main(['--toplevel', 'ab', '--ppm', %r])\n"
+             "print(resource.getrlimit(resource.RLIMIT_CORE))") % (here, f.name)
+    p = subprocess.run(["/usr/bin/python3", "-I", "-B", "-c", probe], capture_output=True, text=True,
+                       timeout=30, preexec_fn=raise_core)
+    assert p.returncode == 0, p.stderr
+    before = int(p.stderr.strip().splitlines()[-1])
+    assert start == 0 or before == start, (before, start)
+    assert p.stdout.strip() == "(0, 0)", "RLIMIT_CORE after main: " + p.stdout
+    # and the script runs in isolated mode (-I -B), as the overlay starts it
+    p = subprocess.run(["/usr/bin/python3", "-I", "-B", os.path.join(here, "ledges.py"), "--toplevel", "ab",
+                        "--ppm", f.name], capture_output=True, text=True, timeout=30, preexec_fn=raise_core)
+    assert p.returncode == 0 and json.loads(p.stdout)["w"] == W, p.stderr
 print("ok")

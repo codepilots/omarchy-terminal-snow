@@ -228,14 +228,78 @@ function buildConfig(s, themeRgb) {
   }
 }
 
+// ---- resource limits ---------------------------------------------------------
+// Each landing cell costs ~37 bytes in Drift.js (plus the scan itself), so
+// the grid is budgeted: at most PANE_CELLS per window and TOTAL_CELLS shared
+// by every window, and at most MAX_SCANS ledges.py captures run at once.
+var MAX_SCANS = 2
+var PANE_CELLS = 1000000
+var TOTAL_CELLS = 2500000
+var CELL_PX = 4        // logical px per landing cell, when the budget allows
+var MAX_GRID_SIDE = 1960 // under ledges.py's MAX_SIDE (2000), with rounding room
+var MIN_SCAN_SCALE = 0.01 // ledges.py's lower clamp
+
+// Hyprland events that can move, open, close or hide a window. Title
+// changes (a web page updating document.title) never do, and can arrive
+// many times a second.
+function refreshEvent(name) {
+  return name !== "windowtitle" && name !== "windowtitlev2"
+}
+
+// Throttle for event-driven refreshes: wait ms before refreshing, given
+// the time of the last refresh. A burst settles for 60 ms; refreshes are at
+// least 200 ms apart however fast events come.
+function refreshDelay(now, lastRefresh) {
+  var gap = Number(now) - Number(lastRefresh)
+  if (!(gap >= 0)) return 200
+  return Math.max(60, Math.min(200, 200 - gap))
+}
+
+// Landing cells one window may use when `panes` windows are snowing.
+function cellBudget(panes) {
+  var n = Math.floor(Number(panes))
+  if (!(n >= 1)) n = 1
+  return Math.min(PANE_CELLS, Math.floor(TOTAL_CELLS / n))
+}
+
+// grim's -s for a window's scan: one cell per CELL_PX logical px, coarser
+// for huge windows so the grid fits cellBudget(panes) and ledges.py's side
+// limit. grim -s counts buffer px (logical * monitorScale).
+function scanScale(paneW, paneH, monitorScale, panes) {
+  var ms = Number(monitorScale)
+  if (!(ms > 0 && ms < 16)) ms = 1
+  var base = 1 / (CELL_PX * ms)
+  var w = Number(paneW), h = Number(paneH)
+  if (!(w > 0 && h > 0 && isFinite(w) && isFinite(h))) return base
+  var gw = w / CELL_PX, gh = h / CELL_PX
+  var budget = cellBudget(panes) * 0.98   // room for grim's rounding
+  var k = Math.max(1, Math.sqrt(gw * gh / budget), Math.max(gw, gh) / MAX_GRID_SIDE)
+  return k === 1 ? base : Math.max(MIN_SCAN_SCALE, base / k)
+}
+
+// The falling-snow emitter for a window: flakes per second and the most
+// alive at once, capped so a huge window can't spawn unbounded particles.
+function emitBudget(width, ratePer100, lifeMs) {
+  var r = Number(width) / 100 * Number(ratePer100)
+  if (!isFinite(r)) r = 0.5
+  r = Math.max(0.5, Math.min(300, r))
+  var life = Number(lifeMs)
+  if (!(life > 0 && isFinite(life))) life = 0
+  return { rate: r, max: Math.min(8000, Math.ceil(r * life / 1000) + 20) }
+}
+
 // Ledge JSON from ledges.py -> { w, h, bases, nbL, nbR } (validated) or null.
-function decodeLedges(text) {
+// maxCells (default PANE_CELLS) caps w * h, which sizes every Drift array.
+function decodeLedges(text, maxCells) {
   if (typeof text !== "string" || text.length === 0 || text.length > 1200000) return null
+  var cap = Number(maxCells)
+  if (!(cap > 0 && cap <= PANE_CELLS)) cap = PANE_CELLS
   var d
   try { d = JSON.parse(text) } catch (e) { return null }
   if (!d || typeof d !== "object") return null
-  var w = Number(d.w), h = Number(d.h)
-  if (!(w > 0 && h > 0 && w <= 2000 && h <= 2000)) return null
+  var w = d.w, h = d.h
+  if (!(Number.isInteger(w) && Number.isInteger(h))) return null
+  if (!(w > 0 && h > 0 && w <= 2000 && h <= 2000 && w * h <= cap)) return null
   var b = d.bases, l = d.nbL, r = d.nbR, n = w * h
   if (!Array.isArray(b) || !Array.isArray(l) || !Array.isArray(r)) return null
   if (b.length === 0 || b.length > 40000 || l.length !== b.length || r.length !== b.length) return null

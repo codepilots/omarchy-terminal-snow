@@ -59,7 +59,7 @@ Item {
     Rectangle { x: -1.05 * pg.u; y: -5.1 * pg.u; width: 2.1 * pg.u; height: 1.2 * pg.u; radius: 0.9 * pg.u; color: pg.sh(pg.hatStyle.a) }
     Rectangle { x: -1.0 * pg.u; y: -4.6 * pg.u; width: 2.0 * pg.u; height: Math.max(0.8, 0.25 * pg.u); color: pg.sh(pg.hatStyle.b) }
     Rectangle { visible: pg.hat !== 2; x: -0.95 * pg.u; y: -4.95 * pg.u; width: 1.9 * pg.u; height: Math.max(0.6, 0.16 * pg.u); color: pg.sh(pg.hatStyle.b); opacity: 0.8 }
-    Text { visible: pg.hat === 2; x: -0.4 * pg.u; y: -5.3 * pg.u; text: "\u2744"; color: pg.sh(pg.hatStyle.b); font.pixelSize: Math.max(6, 0.9 * pg.u) }
+    Text { textFormat: Text.PlainText; visible: pg.hat === 2; x: -0.4 * pg.u; y: -5.3 * pg.u; text: "\u2744"; color: pg.sh(pg.hatStyle.b); font.pixelSize: Math.max(6, 0.9 * pg.u) }
     Rectangle { x: -1.05 * pg.u; y: -4.25 * pg.u; width: 2.1 * pg.u; height: 0.4 * pg.u; radius: 0.15 * pg.u; color: pg.sh(pg.hatStyle.b) }
     Rectangle { visible: pg.hat !== 4; x: -0.35 * pg.u; y: -5.65 * pg.u; width: 0.75 * pg.u; height: width; radius: width / 2; color: pg.sh(pg.hatStyle.bob) }
     Rectangle { visible: pg.hat === 4; x: -1.05 * pg.u; y: -4.0 * pg.u; width: 0.45 * pg.u; height: 0.9 * pg.u; radius: 0.2 * pg.u; color: pg.sh(pg.hatStyle.a) }
