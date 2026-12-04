@@ -22,7 +22,8 @@ ShellRoot {
 
   readonly property string statePath: Quickshell.env("TERMINAL_SNOW_STATE")
     || ((Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/terminal-snow.json")
-  readonly property string ledgesScript: String(Qt.resolvedUrl("ledges.py")).replace(/^file:\/\//, "")
+  // Decoded: the install path may hold spaces, % or # (Model.localPath).
+  readonly property string ledgesScript: Model.localPath(Qt.resolvedUrl("ledges.py"))
 
   property bool snowing: false
   property string level: "flurry"
@@ -128,7 +129,8 @@ ShellRoot {
     root.soundLast[kind] = now
     if (soundProc.running) return
     var vol = Math.max(0.05, Math.min(1, strength || 0.7)) * root.config.animalVolume / 100
-    var file = String(Qt.resolvedUrl("sounds/" + kind + Math.floor(Math.random() * n) + ".wav")).replace(/^file:\/\//, "")
+    var file = Model.localPath(Qt.resolvedUrl("sounds/" + kind + Math.floor(Math.random() * n) + ".wav"))
+    if (file === "") return
     soundProc.command = ["pw-play", "--volume", vol.toFixed(2), file]
     soundProc.running = true
   }
@@ -254,13 +256,15 @@ ShellRoot {
   // Hyprland's request socket answers "cursorpos" in well under a
   // millisecond; ask ~30 times a second while the pointer moves, only while
 // the blower is on.
-  readonly property bool cursorWanted: root.snowing && root.config.blower
+  // Built from checked env values (Model.hyprSocket); "" turns tracking off.
+  readonly property string hyprSocketPath: Model.hyprSocket(Quickshell.env("XDG_RUNTIME_DIR"), Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE"))
+  readonly property bool cursorWanted: root.snowing && root.config.blower && root.hyprSocketPath !== ""
   property real cursorX: -100000
   property real cursorY: -100000
   onCursorWantedChanged: if (!cursorWanted) { cursorX = -100000; cursorY = -100000 }
   Socket {
     id: cursorSocket
-    path: (Quickshell.env("XDG_RUNTIME_DIR") || "") + "/hypr/" + (Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") || "") + "/.socket.sock"
+    path: root.hyprSocketPath
     onConnectionStateChanged: if (connected) { write("cursorpos"); flush() }
     parser: SplitParser {
       splitMarker: ""
@@ -291,12 +295,18 @@ ShellRoot {
   }
   // Throttled, not debounced: a stream of events can neither postpone the
   // refresh forever nor run it more than every 200 ms. Title changes are
-  // ignored (Model.refreshEvent): they never move a window.
+  // ignored, and so is the active-window pair Hyprland re-sends when the
+  // focused window's title changes (Model.refreshEvent): they never move,
+  // raise or refocus a window.
+  property string lastActiveEvent: ""
   Connections {
     target: Hyprland
     enabled: root.snowing
     function onRawEvent(event) {
-      if (!Model.refreshEvent(event ? event.name : "")) return
+      var name = event ? String(event.name) : "", data = event ? String(event.data) : ""
+      var go = Model.refreshEvent(name, data, root.lastActiveEvent)
+      root.lastActiveEvent = Model.activeAfterEvent(name, data, root.lastActiveEvent)
+      if (!go) return
       if (refreshSoon.running) return
       refreshSoon.interval = Model.refreshDelay(Date.now(), root.lastRefresh)
       refreshSoon.start()
@@ -367,8 +377,9 @@ ShellRoot {
             seen[p.address] = true
             var found = -1
             for (var j = 0; j < paneModel.count; j++) if (paneModel.get(j).address === p.address) { found = j; break }
-            if (found < 0) paneModel.append({ address: p.address, stableId: p.stableId, px: p.x, py: p.y, pw: p.w, ph: p.h })
+            if (found < 0) paneModel.append({ address: p.address, stableId: p.stableId, px: p.x, py: p.y, pw: p.w, ph: p.h, covered: p.covered })
             else {
+              paneModel.setProperty(found, "covered", p.covered)
               paneModel.setProperty(found, "px", p.x)
               paneModel.setProperty(found, "py", p.y)
               paneModel.setProperty(found, "pw", p.w)

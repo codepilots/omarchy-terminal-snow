@@ -33,25 +33,42 @@ function preset(level) {
   return PRESETS[normalizeLevel(level)]
 }
 
-// "foot, org.omarchy.*" -> [/^foot$/, /^org\.omarchy\..*$/]. Only * is a
-// wildcard; every other character is matched literally. Capped so a pasted
-// essay in settings cannot build hundreds of regexes.
+// "foot, org.omarchy.*" -> glob matchers. Only * is a wildcard (repeats
+// merged into one); every other character is matched literally. Capped so a
+// pasted essay in settings cannot build hundreds of patterns. Matching is a
+// linear-time glob walk, never a backtracking regex, and sees only the first
+// MAX_CLASS characters of a class, so no pattern and class pair can be slow
+// (a regex for "*a*a*a*a*b" against a long class an app chose took minutes).
+var MAX_CLASS = 256
+
+function globMatch(pat, s) {
+  var p = 0, i = 0, star = -1, mark = 0
+  while (i < s.length) {
+    if (p < pat.length && pat.charAt(p) === "*") { star = p++; mark = i }
+    else if (p < pat.length && pat.charAt(p) === s.charAt(i)) { p++; i++ }
+    else if (star >= 0) { p = star + 1; i = ++mark }
+    else return false
+  }
+  while (p < pat.length && pat.charAt(p) === "*") p++
+  return p === pat.length
+}
+
 function compilePatterns(spec) {
   var text = typeof spec === "string" ? spec : DEFAULT_CLASSES
   var parts = text.split(",")
   var out = []
   for (var i = 0; i < parts.length && out.length < 32; i++) {
-    var p = parts[i].trim().slice(0, 128)
+    var p = parts[i].trim().slice(0, 128).replace(/\*+/g, "*")
     if (p === "") continue
-    var escaped = p.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*")
-    out.push(new RegExp("^" + escaped + "$"))
+    out.push({ glob: p, test: (function(g) { return function(cls) { return globMatch(g, String(cls).slice(0, MAX_CLASS)) } })(p) })
   }
   return out
 }
 
 function matches(patterns, cls) {
   if (typeof cls !== "string" || cls === "") return false
-  for (var i = 0; i < patterns.length; i++) if (patterns[i].test(cls)) return true
+  var c = cls.slice(0, MAX_CLASS)
+  for (var i = 0; i < patterns.length; i++) if (globMatch(patterns[i].glob, c)) return true
   return false
 }
 
@@ -96,12 +113,64 @@ function panesFor(clients, monitorIpc, patterns, snowFullscreen) {
       x: Math.round(x - mx),
       y: Math.round(y - my),
       w: Math.round(width),
-      h: Math.round(height)
+      h: Math.round(height),
+      covered: coveredBy(clients, c, ws, special, monitorIpc.id)
     })
   }
   return out
 }
 
+// ---- what's stacked above a window (O4) ----------------------------------------
+// A terminal's snow is shaped by its text, so it must not be drawn over a
+// window that covers that terminal (it would show through, e.g. in a screen
+// share). Hyprland draws a shown special workspace above the regular one,
+// pinned windows above the rest, and floating windows above tiled ones;
+// among floating windows the more recently focused (lower focusHistoryID)
+// is the best available guess for which is on top.
+function stackRank(c, special) {
+  var w = c.workspace ? num(c.workspace.id) : NaN
+  return (special && w === special ? 4 : 0) + (c.pinned === true ? 2 : 0) + (c.floating === true || c.pinned === true ? 1 : 0)
+}
+
+// Is `o` drawn above `p`? Unknown focus order between two windows of the
+// same floating level counts as above (fail closed: fade rather than leak).
+function stackedAbove(o, p, special) {
+  var ro = stackRank(o, special), rp = stackRank(p, special)
+  if (ro !== rp) return ro > rp
+  if ((ro & 1) === 0) return false            // two tiled windows don't overlap on purpose
+  var fo = num(o.focusHistoryID), fp = num(p.focusHistoryID)
+  if (!(fo >= 0) || !(fp >= 0)) return true
+  return fo < fp
+}
+
+function overlapArea(a, b) {
+  var ax = num(a.at[0]), ay = num(a.at[1]), aw = num(a.size[0]), ah = num(a.size[1])
+  var bx = num(b.at[0]), by = num(b.at[1]), bw = num(b.size[0]), bh = num(b.size[1])
+  var w = Math.min(ax + aw, bx + bw) - Math.max(ax, bx)
+  var h = Math.min(ay + ah, by + bh) - Math.max(ay, by)
+  return w > 0 && h > 0 ? w * h : 0
+}
+
+// Does any other mapped, visible window shown with pane window `c` (same
+// workspace, the shown special workspace, or pinned on this monitor) sit
+// above it and overlap it?
+function coveredBy(clients, c, ws, special, monitorId) {
+  var addr = String(c.address || "")
+  var mon = num(monitorId)
+  for (var i = 0; i < clients.length; i++) {
+    var o = clients[i]
+    if (!o || typeof o !== "object" || o === c) continue
+    if (addr !== "" && String(o.address || "") === addr) continue
+    if (o.mapped === false || o.hidden === true) continue
+    if (!o.at || !o.size) continue
+    var w = o.workspace ? num(o.workspace.id) : NaN
+    var shown = w === ws || (special && w === special) || (o.pinned === true && num(o.monitor) === mon && mon === mon)
+    if (!shown) continue
+    if (!stackedAbove(o, c, special)) continue
+    if (overlapArea(o, c) > 0) return true
+  }
+  return false
+}
 
 function clampInt(v, lo, hi, fallback) {
   var n = Number(v)
@@ -239,11 +308,37 @@ var CELL_PX = 4        // logical px per landing cell, when the budget allows
 var MAX_GRID_SIDE = 1960 // under ledges.py's MAX_SIDE (2000), with rounding room
 var MIN_SCAN_SCALE = 0.01 // ledges.py's lower clamp
 
-// Hyprland events that can move, open, close or hide a window. Title
-// changes (a web page updating document.title) never do, and can arrive
-// many times a second.
-function refreshEvent(name) {
-  return name !== "windowtitle" && name !== "windowtitlev2"
+// Hyprland events that can move, open, close, hide, raise or refocus a
+// window. Title changes (a web page updating document.title) never do, and
+// can arrive many times a second. Hyprland also re-sends the active-window
+// pair on every title change of the focused window: "activewindow"
+// ("class,title") always comes with "activewindowv2" (the address, hex), so
+// only v2 counts, and only when the focused address changed (`lastActive`,
+// kept with activeAfterEvent). Unknown shapes refresh (safe default).
+function refreshEvent(name, data, lastActive) {
+  if (name === "windowtitle" || name === "windowtitlev2" || name === "activewindow") return false
+  if (name === "activewindowv2") {
+    var a = eventAddress(data)
+    return a === null || a !== lastActive
+  }
+  return true
+}
+
+// activewindowv2 data -> lowercase hex address, "" when nothing is focused
+// ("," or empty), null when it isn't an address.
+function eventAddress(data) {
+  if (typeof data !== "string") return null
+  var d = data.trim()
+  if (d === "" || d === ",") return ""
+  d = d.replace(/^0x/i, "")
+  return /^[0-9a-fA-F]{1,16}$/.test(d) ? d.toLowerCase() : null
+}
+
+// The last focused address after an event (unchanged for other events).
+function activeAfterEvent(name, data, lastActive) {
+  if (name !== "activewindowv2") return lastActive
+  var a = eventAddress(data)
+  return a === null ? lastActive : a
 }
 
 // Throttle for event-driven refreshes: wait ms before refreshing, given
@@ -458,6 +553,15 @@ function runtimeFile(dir, name) {
   return dir.replace(/\/+$/, "") + "/" + name
 }
 
+// Hyprland's request socket ($XDG_RUNTIME_DIR/hypr/<signature>/.socket.sock),
+// with the runtime directory checked as in runtimeFile and the signature
+// limited to [A-Za-z0-9_]. "" (cursor tracking off) when either is unusable.
+function hyprSocket(dir, sig) {
+  if (typeof sig !== "string" || !/^[A-Za-z0-9_]{1,128}$/.test(sig)) return ""
+  if (runtimeFile(dir, "hypr") === "") return ""
+  return runtimeFile(dir, "hypr") + "/" + sig + "/.socket.sock"
+}
+
 function albumTracks(raw) {
   var out = []
   if (typeof raw !== "string" || raw.length > 65536) return out
@@ -536,8 +640,14 @@ function fill(template, a, b) {
   return String(template).split("%1").map(function(part) { return part.split("%2").join(String(b)) }).join(String(a))
 }
 
-// A script path from Qt.resolvedUrl, decoded (the install path may hold %, # or spaces).
-function localPath(url) { return decodeURIComponent(String(url).replace(/^file:\/\//, "")) }
+// A file path from Qt.resolvedUrl, decoded (the install path may hold %, # or
+// spaces). "" for anything that isn't a well-formed file:// URL (e.g. the
+// qrc:/qs-blackhole a standalone Quickshell gives paths outside its config).
+function localPath(url) {
+  var u = String(url)
+  if (!/^file:\/\/\//.test(u)) return ""
+  try { return decodeURIComponent(u.slice(7)) } catch (e) { return "" }
+}
 
 // A file:// URL for a local path, each segment percent-encoded (a data
 // directory with #, ? or % in its name otherwise breaks the link).

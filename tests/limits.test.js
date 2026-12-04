@@ -11,9 +11,10 @@ const W = load("Wildlife.js", "visitLimit, visitAllowed")
 assert.strictEqual(M.refreshEvent("windowtitle"), false, "title changes don't move windows")
 assert.strictEqual(M.refreshEvent("windowtitlev2"), false, "title changes don't move windows (v2)")
 for (const n of ["openwindow", "closewindow", "movewindow", "movewindowv2", "workspace", "workspacev2", "fullscreen",
-                 "changefloatingmode", "activewindow", "activewindowv2", "monitoradded", "focusedmon"])
+                 "changefloatingmode", "activewindowv2", "monitoradded", "focusedmon"])
   assert.strictEqual(M.refreshEvent(n), true, n + " refreshes")
 assert.strictEqual(M.refreshEvent(undefined), true, "unknown shape: refresh (safe default)")
+assert.strictEqual(M.refreshEvent("activewindow"), false, "v1 always comes with activewindowv2 (tests/overlay.test.js)")
 
 // Throttle: the first event after a quiet spell waits the short settle time;
 // a stream of events can't refresh more than once per minimum gap.

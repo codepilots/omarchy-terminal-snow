@@ -34,6 +34,12 @@ Item {
   required property real pw
   required property real ph
   property bool running: true
+  // Another window is stacked above this one (Model.panesFor, O4): fade the
+  // whole pane out, so snow shaped by this window's text never shows over
+  // the window covering it, then pause it once it's invisible.
+  required property bool covered
+  readonly property bool asleep: pane.covered && pane.opacity < 0.01
+  readonly property bool live: pane.running && !pane.asleep
   property real monitorScale: 1
   property real monitorX: 0
   property real monitorY: 0
@@ -65,10 +71,11 @@ Item {
   onChangedAtChanged: pane.recentlyChanged = true
   Timer { id: busyOff; interval: 5000; onTriggered: pane.recentlyChanged = false }
   readonly property bool busy: pane.cfg.whileTyping !== "normal" && pane.focused && pane.recentlyChanged
-  opacity: pane.busy && pane.cfg.whileTyping === "fade" ? 0.3 : 1
-  Behavior on opacity { NumberAnimation { duration: 600; easing.type: Easing.InOutQuad } }
+  opacity: pane.covered ? 0 : pane.busy && pane.cfg.whileTyping === "fade" ? 0.3 : 1
+  // Covering and uncovering fade quickly; the typing fade stays gentle.
+  Behavior on opacity { NumberAnimation { duration: pane.covered || pane.opacity < 0.3 ? 300 : 600; easing.type: Easing.InOutQuad } }
 
-  ParticleSystem { id: system; anchors.fill: parent; running: pane.running }
+  ParticleSystem { id: system; anchors.fill: parent; running: pane.running; paused: pane.asleep }
 
   ImageParticle {
     system: system
@@ -294,7 +301,7 @@ Item {
     // avalanche is sliding so it moves smoothly.
     interval: pane.sliding ? 66 : 250
     repeat: true
-    running: pane.settling && pane.running && pane.drift !== null
+    running: pane.settling && pane.live && pane.drift !== null
     onTriggered: {
       var changed = Drift.step(pane.drift, {
         dt: interval / 1000, cellW: pane.cellW, cellH: pane.cellH,
@@ -367,7 +374,7 @@ Item {
   // ticks every frame).
   property bool twinkling: false
   Timer { id: twinkleOff; interval: 1500; onTriggered: pane.twinkling = false }
-  ParticleSystem { id: twinkleSystem; anchors.fill: parent; running: pane.running && pane.twinkling }
+  ParticleSystem { id: twinkleSystem; anchors.fill: parent; running: pane.running && pane.twinkling; paused: pane.asleep }
   ImageParticle { system: twinkleSystem; source: Qt.resolvedUrl("flake.png"); color: "#ffe9a8"; colorVariation: 0.2; entryEffect: ImageParticle.Scale }
   Emitter {
     id: twinkles
@@ -411,7 +418,7 @@ Item {
   readonly property real blowX: pane.snow.cursorX - pane.monitorX - pane.x
   readonly property real blowY: pane.snow.cursorY - pane.monitorY - pane.y
   readonly property real blowR: pane.cfg.blowerRadius
-  readonly property bool blowing: pane.cfg.blower && pane.running
+  readonly property bool blowing: pane.cfg.blower && pane.live
     && blowX >= -blowR && blowY >= -blowR && blowX <= pane.width + blowR && blowY <= pane.height + blowR
 
   // Falling flakes are pushed out of the blower's circle.
@@ -573,7 +580,7 @@ Item {
   Timer {
     interval: Math.round(1000 / pane.cfg.animationRate)
     repeat: true
-    running: pane.villageOn && pane.running && pane.elves.length > 0 && pane.drift !== null
+    running: pane.villageOn && pane.live && pane.elves.length > 0 && pane.drift !== null
     onTriggered: {
       var S = pane.drift, site = pane.villageSite, dt = interval / 1000
       var params = { cw: pane.cellW, ch: pane.cellH, random: Math.random, speed: pane.cellW * 2.2, bedtime: pane.snow.bedtime, advent: pane.snow.advent,
@@ -635,7 +642,7 @@ Item {
       ch: pane.cellH
       part: "windows"
       night: pane.snow.night
-      running: pane.running
+      running: pane.live
       z: -1
     }
   }
@@ -665,7 +672,7 @@ Item {
   }
 
   // Wood smoke from the chimneys, drifting with the wind.
-  ParticleSystem { id: smokeSystem; anchors.fill: parent; running: pane.running && pane.villageOn && pane.cfg.villageSmoke }
+  ParticleSystem { id: smokeSystem; anchors.fill: parent; running: pane.running && pane.villageOn && pane.cfg.villageSmoke; paused: pane.asleep }
   ImageParticle {
     system: smokeSystem
     source: Qt.resolvedUrl("flake.png")
@@ -737,7 +744,7 @@ Item {
   Timer {
     interval: 400
     repeat: true
-    running: pane.cfg.footprints && pane.settling && pane.running && pane.drift !== null
+    running: pane.cfg.footprints && pane.settling && pane.live && pane.drift !== null
     onTriggered: {
       var S = pane.drift, cw = pane.cellW, ch = pane.cellH, walkers = []
       function add(list, kind) { for (var i = 0; i < list.length; i++) { var a = list[i]; if (a && a.alpha > 0.5 && a.y > 0 && !(a.lift > 0)) walkers.push({ x: a.x, y: a.y, mode: a.mode === "walk" || a.pose === "walking" ? "walk" : a.mode, id: a.id, kind: kind }) } }
@@ -879,7 +886,7 @@ Item {
       var S = pane.drift, ic = 0
       if (S) for (var k = 0; k < S.bases.length; k++) if (S.icicle[S.bases[k]] > 0.6) ic++
       pane.snow.statsOut.push({ window: pane.stableId, w: Math.round(pane.width), h: Math.round(pane.height), ledgeCells: S ? S.bases.length : 0,
-        snowyCells: S ? S.active.length : 0, focused: pane.focused, busy: pane.busy, opacity: Math.round(pane.opacity * 100) / 100, icePools: S ? S.pools.length : 0, icicles: ic, lineCells: pane.lineCells,
+        snowyCells: S ? S.active.length : 0, focused: pane.focused, busy: pane.busy, covered: pane.covered, asleep: pane.asleep, opacity: Math.round(pane.opacity * 100) / 100, icePools: S ? S.pools.length : 0, icicles: ic, lineCells: pane.lineCells,
         village: pane.villageOn ? pane.houses.length : 0, elves: pane.elves.length, elfActs: pane.elves.map(function(e) { return e.act ? e.act.kind : e.mode }), snowmen: pane.world.snowmen.length,
         trees: pane.trees.length, reindeer: pane.faunaOn ? pane.deer.length : 0,
         explorers: wildlife.explorers.map(function(a) { return { col: a.i % S.w, row: Math.floor(a.i / S.w), mode: a.mode, home: a.returning, ladder: !!a.lad, skates: !!a.skates, goal: a.goal, fed: a.fed || 0 } }),
@@ -914,7 +921,7 @@ Item {
   }
 
   // Music notes drifting up from the choir.
-  ParticleSystem { id: noteSystem; anchors.fill: parent; running: pane.running && pane.carolSinging }
+  ParticleSystem { id: noteSystem; anchors.fill: parent; running: pane.running && pane.carolSinging; paused: pane.asleep }
   ItemParticle {
     system: noteSystem
     fade: true
@@ -997,7 +1004,7 @@ Item {
   Timer {
     interval: Math.round(1000 / pane.cfg.animationRate)
     repeat: true
-    running: pane.faunaOn && pane.running && pane.deer.length > 0
+    running: pane.faunaOn && pane.live && pane.deer.length > 0
     onTriggered: {
       var S = pane.drift, dt = interval / 1000
       var params = { cw: pane.cellW, ch: pane.cellH, speed: pane.cellW * 3.2 * pane.cfg.reindeerScale, random: Math.random, width: pane.width, height: pane.height,
@@ -1033,7 +1040,7 @@ Item {
     // Moss sizes change slowly; redraw them now and then, not every frame.
     interval: 1500
     repeat: true
-    running: pane.faunaOn && pane.running
+    running: pane.faunaOn && pane.live
     onTriggered: {
       if (pane.drift && pane.moss.length) { Fauna.clearMoss(pane.drift, pane.moss, 0.6); pane.driftDirty = true }
       pane.mossTick++
@@ -1134,7 +1141,7 @@ Item {
       visible: pane.lightWire !== ""
       SequentialAnimation on opacity {
         loops: Animation.Infinite
-        running: pane.running && pane.lightWire !== ""
+        running: pane.live && pane.lightWire !== ""
         PauseAnimation { duration: bulbGroup.index * 450 }
         NumberAnimation { from: 1; to: 0.3; duration: 700; easing.type: Easing.InOutSine }
         NumberAnimation { from: 0.3; to: 1; duration: 700; easing.type: Easing.InOutSine }
@@ -1204,7 +1211,7 @@ Item {
       visible: pane.settling
       SequentialAnimation on opacity {
         loops: Animation.Infinite
-        running: pane.running && pane.twinkleLayers.length > 0
+        running: pane.live && pane.twinkleLayers.length > 0
         PauseAnimation { duration: twinkleGroup.index * 600 }
         NumberAnimation { from: 1; to: 0.35; duration: 900; easing.type: Easing.InOutSine }
         NumberAnimation { from: 0.35; to: 1; duration: 900; easing.type: Easing.InOutSine }
@@ -1271,7 +1278,7 @@ Item {
     interval: 3000
     repeat: true
     triggeredOnStart: true
-    running: pane.settling && pane.running
+    running: pane.settling && pane.live
     onTriggered: {
       if (scan.running) return
       pane.releaseScan() // a slot left over from a scan that never started
