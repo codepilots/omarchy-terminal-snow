@@ -20,7 +20,7 @@ Adversarial review of 0.28.3, 4 December 2026. The tables below describe the cod
 | O1: title-change refresh storm | Fixed. Title events ignored, activewindowv2 only when the address changes, refreshes at least 200 ms apart |
 | O2: uncapped visit() | Fixed. Per-kind caps |
 | O3: memory with window area | Fixed. At most 2 scans at once; a 2.5M-cell total budget and 1M per window, recorded per scan; integer grid sizes; emitter caps |
-| O4: drawing over covering windows | Fixed. Panes under a floating, pinned or special-workspace window vanish at once and pause (checked live). Popups and layer-shell surfaces aren't visible to the check (open, info) |
+| O4: drawing over covering windows | Fixed. Panes under a floating, pinned or special-workspace window are hidden at once and pause (checked live). A dialog Hyprland shows over a fullscreen terminal counts as covering it. Popups and layer-shell surfaces aren't visible to the check (open, info) |
 | O5: core dumps | Fixed. LimitCORE=0 on both units and RLIMIT_CORE 0 in ledges.py; the helper runs `python3 -I -B` |
 | Speech bubbles as rich text | Fixed. Every overlay Text is plain text |
 | Hyprland socket path, class-pattern matching cost | Fixed. Validated path; linear-time glob on the first 256 characters |

@@ -25,7 +25,8 @@ Item {
   property var settings: ({})
   property bool loaded: false
 
-  readonly property string statePath: Model.userDir(Quickshell.env("XDG_STATE_HOME"), Quickshell.env("HOME"), "/.local/state") + "/terminal-snow.json"
+  readonly property string stateDir: Model.userDir(Quickshell.env("XDG_STATE_HOME"), Quickshell.env("HOME"), "/.local/state")
+  readonly property string statePath: root.stateDir === "" ? "" : root.stateDir + "/terminal-snow.json"
   readonly property string overlayDir: Model.localPath(Qt.resolvedUrl("overlay"))
 
   function rgbOf(c) { return [Math.round(c.r * 255), Math.round(c.g * 255), Math.round(c.b * 255)] }
@@ -80,7 +81,7 @@ Item {
     onLoadFailed: root.loaded = true
   }
   // The settings can hold friends' names (elfFriends): keep the file private.
-  function privateState() { if (root.statePath.charAt(0) === "/") Quickshell.execDetached(["chmod", "600", "--", root.statePath]) }
+  function privateState() { if (root.stateDir !== "") Quickshell.execDetached(["chmod", "600", "--", root.statePath]) }
 
   ShellIpc {
     target: "io.github.codepilots.terminal-snow"
@@ -116,6 +117,8 @@ Item {
 
   function applyOverlay() {
     if (!root.loaded) return
+    // "" would make quickshell load the user's default config under our unit
+    if (root.overlayDir.charAt(0) !== "/") { console.warn("terminal-snow: can't resolve the overlay directory"); return }
     control.command = root.snowing
       ? ["sh", "-c", "systemctl --user is-active --quiet \"$1\" && exit 0; systemctl --user reset-failed \"$1\" 2>/dev/null; " +
          "exec systemd-run --user --quiet --collect --unit=\"$1\" --description='Terminal Snow overlay' " +
@@ -135,7 +138,7 @@ Item {
   // files are gone (removed), or it would loop with nothing to stop it.
   Component.onDestruction: Quickshell.execDetached(["sh", "-c",
     "sleep 4; omarchy-shell io.github.codepilots.terminal-snow status >/dev/null 2>&1 && exit 0; " +
-    "systemctl --user stop \"$1\"; [ -d \"$3\" ] || systemctl --user stop \"$2\"",
+    "systemctl --user stop \"$1\"; [ -z \"$3\" ] || [ -d \"$3\" ] || systemctl --user stop \"$2\"",
     "sh", root.unit, root.albumUnit, root.overlayDir])
 
   Process { id: control; onExited: probe.running = true }
@@ -168,7 +171,8 @@ Item {
   // across shell restarts and show in the bar's media controls); the panel
   // drives it over mpv's JSON IPC socket. "album" in the settings starts it
   // with the snow and stops it with the snow; the Album tab plays it any time.
-  readonly property string albumDir: Model.userDir(Quickshell.env("XDG_DATA_HOME"), Quickshell.env("HOME"), "/.local/share") + "/terminal-snow/album"
+  readonly property string dataDir: Model.userDir(Quickshell.env("XDG_DATA_HOME"), Quickshell.env("HOME"), "/.local/share")
+  readonly property string albumDir: root.dataDir + "/terminal-snow/album"
   readonly property string albumUnit: "terminal-snow-album.service"
   readonly property string albumSockPath: Model.runtimeFile(Quickshell.env("XDG_RUNTIME_DIR"), "terminal-snow-album.sock")
   property var albumList: []
@@ -202,7 +206,7 @@ Item {
 
   function albumPlay(index) {
     if (!root.albumList.length) return
-    if (root.albumSockPath === "" || root.albumDir.charAt(0) !== "/") { console.warn("terminal-snow album: XDG_RUNTIME_DIR or the data directory is unusable"); return }
+    if (root.albumSockPath === "" || root.dataDir === "") { console.warn("terminal-snow album: XDG_RUNTIME_DIR or the data directory is unusable"); return }
     var start = Math.max(0, Math.min(root.albumList.length - 1, index | 0))
     // File names are checked by Model.albumTracks (NN-slug.mp3 / .jpg only).
     // Each song gets its art as an external cover file, so mpv-mpris hands

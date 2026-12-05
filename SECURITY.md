@@ -98,7 +98,7 @@ Not covered by a test: the QML-only parts (the scan limiter, the budget recorded
 
 ### Remaining items closed (also 0.28.4)
 
-- **Windows on top:** when another window covers a snowy terminal (a floating or pinned window, or the special workspace), that terminal's snow disappears at once and pauses, and a covered terminal gives up any carol it was about to start. Before, the drifts traced the hidden text over the covering window, which showed up in screen shares.
+- **Windows on top:** when another window covers a snowy terminal (a floating or pinned window, or the special workspace), that terminal's snow is hidden at once and pauses (it fades back in when uncovered), and a covered terminal gives up any carol it was about to start. Before, the drifts traced the hidden text over the covering window, which showed up in screen shares.
 - **Paths:** the overlay's own paths and the booklet and cover links are decoded or percent-encoded, so an install or data path containing spaces, `#`, `?` or `%` works.
 - **Hyprland socket:** its path is built only from an absolute runtime directory and a well-formed instance signature; otherwise the cursor isn't tracked.
 - **Window-class patterns:** they're matched in linear time on the first 256 characters of a class, so no pattern and class can make matching slow.

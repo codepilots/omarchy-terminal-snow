@@ -38,7 +38,9 @@ Item {
   // whole pane out, so snow shaped by this window's text never shows over
   // the window covering it, then pause it once it's invisible.
   required property bool covered
-  readonly property bool asleep: pane.covered && pane.opacity < 0.01
+  // Hidden the instant it's covered (visible, not a fade: binding order
+  // would let the fade run first), and asleep with it.
+  readonly property bool asleep: pane.covered
   readonly property bool live: pane.running && !pane.asleep
   property real monitorScale: 1
   property real monitorX: 0
@@ -72,10 +74,9 @@ Item {
   Timer { id: busyOff; interval: 5000; onTriggered: pane.recentlyChanged = false }
   readonly property bool busy: pane.cfg.whileTyping !== "normal" && pane.focused && pane.recentlyChanged
   opacity: pane.covered ? 0 : pane.busy && pane.cfg.whileTyping === "fade" ? 0.3 : 1
-  // Covering and uncovering fade quickly; the typing fade stays gentle.
-  // Covered: vanish at once (a fade would show text-shaped drifts over the
-  // covering window for its length). Uncovered or typing: ease.
-  Behavior on opacity { enabled: !pane.covered; NumberAnimation { duration: pane.opacity < 0.3 ? 300 : 600; easing.type: Easing.InOutQuad } }
+  visible: !pane.covered
+  // Uncovering fades in quickly; the typing fade stays gentle.
+  Behavior on opacity { NumberAnimation { duration: pane.opacity < 0.3 ? 300 : 600; easing.type: Easing.InOutQuad } }
 
   ParticleSystem { id: system; anchors.fill: parent; running: pane.running; paused: pane.asleep }
 
@@ -861,7 +862,8 @@ Item {
   property real carolStart: 0
   property real carolX0: 0
   property real carolX1: 0
-  readonly property bool carolCapable: pane.villageOn && pane.cfg.carols && pane.plaza !== null && pane.elves.length >= 2 && pane.running
+  // drift === null pauses the village Timer (which starts the song): no choir then.
+  readonly property bool carolCapable: pane.villageOn && pane.cfg.carols && pane.plaza !== null && pane.elves.length >= 2 && pane.running && pane.drift !== null
   onCarolCapableChanged: if (!carolCapable && carolling) pane.snow.finishCarol()
   // A covered pane's village is paused: it must not hold a choir that hasn't
   // started singing, or carols would stall on every other pane.

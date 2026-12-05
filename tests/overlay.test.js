@@ -158,10 +158,12 @@ t("events: activeAfterEvent tracks the address from activewindowv2 only", () => 
 
 t("O4 fullscreen terminal: ordinary floaters behind it don't cover it, pinned ones do", () => {
   const fs = win({ address: "0xa", fullscreen: 2 })
-  const fl = win({ address: "0xb", class: "mpv", floating: true, at: [100, 100], size: [400, 300], focusHistoryID: 0 })
+  const fl = win({ address: "0xb", class: "mpv", floating: true, at: [100, 100], size: [400, 300], focusHistoryID: 0, allowedOverFullscreen: false })
   const cov = cs => M.panesFor(cs, mon, pats(), true).filter(q => q.address === "0xa")[0].covered
   assert.strictEqual(cov([fs, fl]), false, "floater behind fullscreen")
   assert.strictEqual(cov([fs, Object.assign({}, fl, { pinned: true, monitor: 0 })]), true, "pinned stays above")
+  assert.strictEqual(cov([fs, Object.assign({}, fl, { allowedOverFullscreen: false })]), false, "known behind")
+  assert.strictEqual(cov([fs, Object.assign({}, fl, { allowedOverFullscreen: true })]), true, "dialog over fullscreen covers")
 })
 t("O4 two floaters with equal focus order: counted as covering (fail closed)", () => {
   const a = win({ address: "0xa", floating: true, at: [100, 100], size: [400, 300], focusHistoryID: 1 })

@@ -168,7 +168,9 @@ function coveredBy(clients, c, ws, special, monitorId) {
     if (!shown) continue
     // A true-fullscreen window is drawn over ordinary floaters; only pinned
     // windows and the shown special workspace stay above it.
-    if (num(c.fullscreen) >= 2 && o.pinned !== true && !(special && w === special)) continue
+    // (Hyprland reports allowedOverFullscreen for dialogs shown over it; a
+    // missing field keeps the fail-closed ranking.)
+    if (num(c.fullscreen) >= 2 && o.pinned !== true && o.allowedOverFullscreen === false && !(special && w === special)) continue
     if (!stackedAbove(o, c, special)) continue
     if (overlapArea(o, c) > 0) return true
   }
