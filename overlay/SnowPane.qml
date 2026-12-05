@@ -73,7 +73,9 @@ Item {
   readonly property bool busy: pane.cfg.whileTyping !== "normal" && pane.focused && pane.recentlyChanged
   opacity: pane.covered ? 0 : pane.busy && pane.cfg.whileTyping === "fade" ? 0.3 : 1
   // Covering and uncovering fade quickly; the typing fade stays gentle.
-  Behavior on opacity { NumberAnimation { duration: pane.covered || pane.opacity < 0.3 ? 300 : 600; easing.type: Easing.InOutQuad } }
+  // Covered: vanish at once (a fade would show text-shaped drifts over the
+  // covering window for its length). Uncovered or typing: ease.
+  Behavior on opacity { enabled: !pane.covered; NumberAnimation { duration: pane.opacity < 0.3 ? 300 : 600; easing.type: Easing.InOutQuad } }
 
   ParticleSystem { id: system; anchors.fill: parent; running: pane.running; paused: pane.asleep }
 
@@ -861,9 +863,12 @@ Item {
   property real carolX1: 0
   readonly property bool carolCapable: pane.villageOn && pane.cfg.carols && pane.plaza !== null && pane.elves.length >= 2 && pane.running
   onCarolCapableChanged: if (!carolCapable && carolling) pane.snow.finishCarol()
+  // A covered pane's village is paused: it must not hold a choir that hasn't
+  // started singing, or carols would stall on every other pane.
+  onAsleepChanged: if (asleep && carolling && !carolSinging) pane.snow.finishCarol()
 
   function beginCarol() {
-    if (!pane.carolCapable || pane.carolling || !pane.snow.claimCarol()) return
+    if (!pane.carolCapable || pane.asleep || pane.carolling || !pane.snow.claimCarol()) return
     pane.carolling = true
     pane.carolSinging = false
     pane.carolStart = Date.now()
@@ -907,7 +912,7 @@ Item {
     // Every `carolMinutes`, give or take a quarter.
     interval: pane.cfg.carolMinutes * 60000
     repeat: true
-    running: pane.carolCapable && !pane.carolling && !pane.snow.bedtime
+    running: pane.carolCapable && !pane.asleep && !pane.carolling && !pane.snow.bedtime
     onTriggered: {
       interval = pane.cfg.carolMinutes * 60000 * (0.75 + Math.random() * 0.5)
       pane.beginCarol()
@@ -1280,7 +1285,7 @@ Item {
     triggeredOnStart: true
     running: pane.settling && pane.live
     onTriggered: {
-      if (scan.running) return
+      if (scan.running || pane.snow.ledgesScript === "") return
       pane.releaseScan() // a slot left over from a scan that never started
       if (!pane.snow.acquireScan()) { scanTimer.interval = Math.min(scanTimer.interval, 1500); return }
       pane.scanHeld = true

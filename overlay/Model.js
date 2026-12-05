@@ -67,8 +67,8 @@ function compilePatterns(spec) {
 
 function matches(patterns, cls) {
   if (typeof cls !== "string" || cls === "") return false
-  var c = cls.slice(0, MAX_CLASS)
-  for (var i = 0; i < patterns.length; i++) if (globMatch(patterns[i].glob, c)) return true
+  if (cls.length > MAX_CLASS) return false  // real classes are short: fail closed
+  for (var i = 0; i < patterns.length; i++) if (globMatch(patterns[i].glob, cls)) return true
   return false
 }
 
@@ -140,7 +140,7 @@ function stackedAbove(o, p, special) {
   if ((ro & 1) === 0) return false            // two tiled windows don't overlap on purpose
   var fo = num(o.focusHistoryID), fp = num(p.focusHistoryID)
   if (!(fo >= 0) || !(fp >= 0)) return true
-  return fo < fp
+  return fo <= fp                             // a tie counts as above (fail closed)
 }
 
 function overlapArea(a, b) {
@@ -166,6 +166,9 @@ function coveredBy(clients, c, ws, special, monitorId) {
     var w = o.workspace ? num(o.workspace.id) : NaN
     var shown = w === ws || (special && w === special) || (o.pinned === true && num(o.monitor) === mon && mon === mon)
     if (!shown) continue
+    // A true-fullscreen window is drawn over ordinary floaters; only pinned
+    // windows and the shown special workspace stay above it.
+    if (num(c.fullscreen) >= 2 && o.pinned !== true && !(special && w === special)) continue
     if (!stackedAbove(o, c, special)) continue
     if (overlapArea(o, c) > 0) return true
   }

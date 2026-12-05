@@ -73,7 +73,8 @@ def main():
     path = os.path.join(root, "album", "album.json")
     try: old = json.load(open(path))
     except (OSError, ValueError): old = {}
-    if "extras" in old: listing["extras"] = old["extras"]
+    for k, v in old.items():  # extras and credits (artist, art_made_with, lyrics_by)
+        if k != "tracks": listing.setdefault(k, v)
     arts = {t.get("file"): t["art"] for t in old.get("tracks", []) if isinstance(t, dict) and "art" in t}
     for t in listing["tracks"]:
         if t["file"] in arts: t["art"] = arts[t["file"]]

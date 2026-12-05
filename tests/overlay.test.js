@@ -115,9 +115,10 @@ t("patterns: wildcards still work", () => {
   for (const c of ["foot", "org.omarchy.btop", "xterm-256", "term", "ab", "axxb"]) assert(M.matches(p, c), c)
   for (const c of ["footx", "orgXomarchy.x", "tem", "abx", "ba"]) assert(!M.matches(p, c), c)
 })
-t("patterns: only the first 256 characters of a class are tested", () => {
-  assert(M.matches(M.compilePatterns("a*"), "a" + "z".repeat(5000)))
-  assert(!M.matches(M.compilePatterns("*b"), "a".repeat(300) + "b"), "suffix past 256 chars isn't seen")
+t("patterns: a class over 256 characters never matches (fail closed)", () => {
+  assert(!M.matches(M.compilePatterns("a*"), "a" + "z".repeat(5000)))
+  assert(!M.matches(M.compilePatterns("a*b"), "a" + "x".repeat(254) + "bc"), "no false match from truncation")
+  assert(M.matches(M.compilePatterns("a*"), "a" + "z".repeat(255)), "256 characters still match")
 })
 t("patterns: '*a*a*a*a*b' on a 10k-char class: 1000 matches under 50 ms", () => {
   const code = "const fs=require('fs');const s=fs.readFileSync(" + JSON.stringify(modelFile) + ",'utf8').replace(/^\\.pragma library\\s*/,'');" +
@@ -153,6 +154,19 @@ t("events: activeAfterEvent tracks the address from activewindowv2 only", () => 
     last = M.activeAfterEvent("activewindowv2", d, last)
   }
   assert.strictEqual(n, 3)
+})
+
+t("O4 fullscreen terminal: ordinary floaters behind it don't cover it, pinned ones do", () => {
+  const fs = win({ address: "0xa", fullscreen: 2 })
+  const fl = win({ address: "0xb", class: "mpv", floating: true, at: [100, 100], size: [400, 300], focusHistoryID: 0 })
+  const cov = cs => M.panesFor(cs, mon, pats(), true).filter(q => q.address === "0xa")[0].covered
+  assert.strictEqual(cov([fs, fl]), false, "floater behind fullscreen")
+  assert.strictEqual(cov([fs, Object.assign({}, fl, { pinned: true, monitor: 0 })]), true, "pinned stays above")
+})
+t("O4 two floaters with equal focus order: counted as covering (fail closed)", () => {
+  const a = win({ address: "0xa", floating: true, at: [100, 100], size: [400, 300], focusHistoryID: 1 })
+  const b = win({ address: "0xb", class: "mpv", floating: true, at: [300, 200], size: [400, 300], focusHistoryID: 1 })
+  assert.strictEqual(covered([a, b], "0xa"), true)
 })
 
 console.log(failed ? failed + " failed" : "all passed")

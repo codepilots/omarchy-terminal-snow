@@ -130,7 +130,7 @@ def clean(v, n):
 
 # Container bridges, VM and VPN tunnels: no phone lives there, and sweeping
 # them only announces us to other machines.
-VIRTUAL_IF = re.compile(r"^(docker|br-|veth|virbr|vnet|podman|cni|flannel|cali|lxc|lxd|incus|zt|tailscale|wg|tun|tap|vmnet|vboxnet)")
+VIRTUAL_IF = re.compile(r"^(docker|br-[0-9a-f]{12}$|veth|virbr|vnet|podman|cni|flannel|cali|lxc|lxd|incus|zt|tailscale|wg|tun|tap|vmnet|vboxnet)")
 
 
 def local_nets():

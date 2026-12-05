@@ -104,14 +104,14 @@ Panel {
   property string phoneSending: ""      // id of the phone being sent to
   property string phoneStatus: ""
   function findPhones() {
-    if (root.phoneSearching || root.phoneSending !== "") return
+    if (root.phoneSearching || root.phoneSending !== "" || root.phoneScript === "") return
     root.phones = []
     root.phoneStatus = ""
     root.phoneSearching = true
     phoneList.running = true
   }
   function sendToPhone(phone) {
-    if (root.phoneSending !== "" || !phone) return
+    if (root.phoneSending !== "" || !phone || root.phoneScript === "") return
     root.phoneSending = phone.id
     root.phoneStatus = Model.fill(strings.t("panel.phoneStarting"), phone.name)
     phoneSend.command = ["python3", root.phoneScript, "send", phone.id]
@@ -162,12 +162,12 @@ Panel {
   property bool albumBusy: false
   property string albumError: ""
   function getAlbum() {
-    if (root.albumBusy) return
+    if (root.albumBusy || root.albumScript === "") return
     root.albumBusy = true
     root.albumError = ""
     albumGet.running = true
   }
-  readonly property string albumDir: (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share") + "/terminal-snow/album"
+  readonly property string albumDir: Model.userDir(Quickshell.env("XDG_DATA_HOME"), Quickshell.env("HOME"), "/.local/share") + "/terminal-snow/album"
   FileView {
     id: albumFile
     path: root.albumDir + "/album.json"

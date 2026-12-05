@@ -98,7 +98,7 @@ Not covered by a test: the QML-only parts (the scan limiter, the budget recorded
 
 ### Remaining items closed (also 0.28.4)
 
-- **Windows on top:** when another window covers a snowy terminal (a floating or pinned window, or the special workspace), the overlay now fades that terminal's snow out and pauses it. Before, the drifts traced the hidden text over the covering window, which showed up in screen shares.
+- **Windows on top:** when another window covers a snowy terminal (a floating or pinned window, or the special workspace), that terminal's snow disappears at once and pauses, and a covered terminal gives up any carol it was about to start. Before, the drifts traced the hidden text over the covering window, which showed up in screen shares.
 - **Paths:** the overlay's own paths and the booklet and cover links are decoded or percent-encoded, so an install or data path containing spaces, `#`, `?` or `%` works.
 - **Hyprland socket:** its path is built only from an absolute runtime directory and a well-formed instance signature; otherwise the cursor isn't tracked.
 - **Window-class patterns:** they're matched in linear time on the first 256 characters of a class, so no pattern and class can make matching slow.
@@ -127,6 +127,7 @@ Shell hooks:
 
 Service and overlay:
 - **Album with the snow:** if the first `systemctl is-active` check never completes, the album won't follow the snow for that session.
+- **What the cover check can't see:** popup menus, and launcher or notification windows (layer-shell surfaces), aren't in Hyprland's window list, so snow can still be drawn over them. A change of stacking order without a change of focus is only noticed at the next refresh.
 - **Memory with many windows:** every snowing window runs its own drawing worker. The capture grids share a budget, but the workers' own memory grows with the number of windows, up to the overlay's 900 MB limit.
 - **mpv's reply line:** the album's control-socket reader has no line-length cap, because Quickshell's line parser has no limit setting. Accepted: the socket sits in your private runtime directory, so only your own processes can reach it.
 - **File sizes:** the state and event files are read in full before their size limits apply, because Quickshell's FileView can't check a size first. Accepted: both files are yours.

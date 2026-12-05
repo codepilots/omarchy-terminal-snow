@@ -81,7 +81,12 @@ def gen(name, out, seed, ref=None):
     else:
         url = str(img.get("url", ""))
         if not url.startswith("https://"): sys.exit(f"refusing a non-https image URL: {url[:80]!r}")
-        with urllib.request.urlopen(url, timeout=120) as r: raw = r.read(64 << 20)
+        class HttpsOnly(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, req, fp, code, msg, hdrs, newurl):
+                if not newurl.startswith("https://"): sys.exit(f"refusing a redirect to {newurl[:80]!r}")
+                return super().redirect_request(req, fp, code, msg, hdrs, newurl)
+        with urllib.request.build_opener(HttpsOnly).open(url, timeout=120) as r: raw = r.read((64 << 20) + 1)
+        if len(raw) > 64 << 20: sys.exit("image over 64 MB; refusing it")
     open(os.path.join(out, name + ".png"), "wb").write(raw)
     meta = {"name": name, "model": MODEL, "seed": seed, "ref": os.path.basename(ref) if ref else None,
             "prompt": body["prompt"], "seconds": round(time.time() - t, 1), "usage": res.get("usage")}

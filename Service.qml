@@ -26,7 +26,7 @@ Item {
   property bool loaded: false
 
   readonly property string statePath: Model.userDir(Quickshell.env("XDG_STATE_HOME"), Quickshell.env("HOME"), "/.local/state") + "/terminal-snow.json"
-  readonly property string overlayDir: decodeURIComponent(String(Qt.resolvedUrl("overlay")).replace(/^file:\/\//, ""))
+  readonly property string overlayDir: Model.localPath(Qt.resolvedUrl("overlay"))
 
   function rgbOf(c) { return [Math.round(c.r * 255), Math.round(c.g * 255), Math.round(c.b * 255)] }
   readonly property var themeRgb: ({
