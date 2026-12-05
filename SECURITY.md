@@ -137,7 +137,7 @@ Network:
 - **Older curl:** `--max-filesize` only stops a stream with no stated length on curl 8.4 or later. Older curl still rejects the file, but only after it has fully downloaded.
 
 Repository:
-- **Updates aren't pinned:** `omarchy plugin update` installs the repository's latest commit, not the commit the marketplace reviewed. `main` can't be rewritten, but commits and tags aren't signed.
+- **Updates follow the release branch:** `omarchy plugin add` and `omarchy plugin update` clone and fast-forward to this repository's default branch, `stable`. Releases are tagged `v<version>` and only reviewed commits are promoted to `stable`; work on `main` isn't installed until promoted. Commits and tags aren't signed.
 - **Old commits on GitHub:** two commits from before the audio was re-made (when the carols and effects came from ElevenLabs) are still served by GitHub, though no branch contains them. Removing them needs GitHub Support; a request has been prepared.
 
 ## Tests

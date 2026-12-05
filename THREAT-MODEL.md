@@ -30,8 +30,8 @@ Adversarial review of 0.28.3, 4 December 2026. The tables below describe the cod
 | Album unit limits | Fixed. MemoryMax=512M, CPUQuota=100%, PartOf the session |
 | State file mode | Fixed. chmod 600 after each save burst |
 | D1–D3: docs | Fixed in README, SECURITY.md and manifest.json |
-| X0: fix not on public main | Closed when 0.28.4 is pushed |
-| X1: mutable-HEAD installs, no branch protection | Partly fixed. Rulesets block force-push and deletion of main and changes to album-* tags. Installs still follow HEAD, and commits aren't signed |
+| X0: fix not on public main | Fixed in 0.28.4: promoted to the default `stable` branch; updates follow it |
+| X1: mutable-HEAD installs, no branch protection | Partly fixed. Rulesets block force-push and deletion of main and changes to album-* tags. Installs and updates follow the promoted `stable` release branch (the repository default), not work on `main`. Commits and tags aren't signed |
 | X2: old ElevenLabs commits still served | Open. Needs GitHub Support; the request is drafted |
 | X3: provenance notes in BACKLOG and history | Fixed. README credits, BACKLOG and el.py record the replacement and the rewrite |
 | X4, X5: licence trailer, mutable release | Fixed. LICENSE is plain MIT; new releases are immutable (album-1 predates the setting, and its SHA pins still protect it) |
@@ -45,7 +45,7 @@ Adversarial review of 0.28.3, 4 December 2026. The tables below describe the cod
 | Other apps' windows | Yes | Their class (app_id is chosen by the app itself), title, size and position, and the pixels a matching window shows (a terminal displays remote text) |
 | Hostile USB/MTP device | Yes | Storage names and gio output |
 | Other local users | Yes | Shared paths such as `/tmp` and a misconfigured `XDG_RUNTIME_DIR` |
-| Upstream repo or account compromise | Yes | What `omarchy plugin add/update` installs (the mutable HEAD, not the commit the marketplace verified) |
+| Upstream repo or account compromise | Yes | What `omarchy plugin add/update` installs (the promoted `stable` release branch, not commits as they land on `main`) |
 | Same-UID processes | Mostly out of scope | They can already call the shell IPC, edit `shell.json` and capture the screen. Listed only where the plugin makes things worse |
 
 ## Attack surfaces, checks and what's left
@@ -118,7 +118,7 @@ Adversarial review of 0.28.3, 4 December 2026. The tables below describe the cod
 
 | Surface | Checks and mitigations in place | Residual risk |
 |---|---|---|
-| What users install | Nothing runs at install time; the manifest declares two QML entry points only. Hooks need a manual `source` line | Omarchy installs and updates to the repo's **mutable HEAD**, not the commit the marketplace verified. main has no branch protection, and tags and commits aren't signed (X1). An update changes code sourced by every shell that uses the hook |
+| What users install | Nothing runs at install time; the manifest declares two QML entry points only. Hooks need a manual `source` line | Omarchy installs and updates from the repository's default branch, `stable`, which receives only reviewed release commits; `main` is development. Neither branch can be force-pushed or deleted. Tags and commits aren't signed (X1). An update changes code sourced by every shell that uses the hook |
 | The marketplace reviewer's second finding | Fixed in 50b7804 | **Not pushed: public main (32bcc26) is still affected** (X0) |
 | Git history | No secrets, personal emails, home paths or hostnames, in reachable history or the pre-rewrite bundles. All commits use the noreply address. Media metadata is clean | **GitHub still serves the pre-rewrite ElevenLabs-audio commits** c5844c7 and 66d18c9, discoverable through the public Events API (X2). BACKLOG.md and old commit messages still credit ElevenLabs, though the audio was genuinely re-made (X3) |
 | Dev tools `tools/`, tests | No shell=True. Keys come from the environment and are never printed | Shipped but never run (review noise). Minor: album_booklet slugs unvalidated (`../`), album_excerpts drops the art and booklet pins when re-run, a stale el.py docstring, missing SPDX headers |

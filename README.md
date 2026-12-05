@@ -33,7 +33,9 @@ There are no other dependencies and nothing runs as root. It goes on the network
 omarchy plugin add https://github.com/codepilots/omarchy-terminal-snow --enable
 ```
 
-You can also install it from the plugin marketplace. Then:
+You can also install it from the plugin marketplace. Installs and updates follow this repository's current release rather than work in progress on `main`.
+
+Then:
 
 - Click the snowflake in the bar to open the settings.
 - Right-click it to turn the snow on or off.
