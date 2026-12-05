@@ -118,7 +118,7 @@ Item {
   function applyOverlay() {
     if (!root.loaded) return
     // "" would make quickshell load the user's default config under our unit
-    if (root.overlayDir.charAt(0) !== "/") { console.warn("terminal-snow: can't resolve the overlay directory"); return }
+    if (root.snowing && root.overlayDir.charAt(0) !== "/") { console.warn("terminal-snow: can't resolve the overlay directory"); return }
     control.command = root.snowing
       ? ["sh", "-c", "systemctl --user is-active --quiet \"$1\" && exit 0; systemctl --user reset-failed \"$1\" 2>/dev/null; " +
          "exec systemd-run --user --quiet --collect --unit=\"$1\" --description='Terminal Snow overlay' " +

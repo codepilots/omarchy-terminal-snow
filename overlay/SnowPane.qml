@@ -862,15 +862,17 @@ Item {
   property real carolStart: 0
   property real carolX0: 0
   property real carolX1: 0
-  // drift === null pauses the village Timer (which starts the song): no choir then.
-  readonly property bool carolCapable: pane.villageOn && pane.cfg.carols && pane.plaza !== null && pane.elves.length >= 2 && pane.running && pane.drift !== null
+  readonly property bool carolCapable: pane.villageOn && pane.cfg.carols && pane.plaza !== null && pane.elves.length >= 2 && pane.running
   onCarolCapableChanged: if (!carolCapable && carolling) pane.snow.finishCarol()
   // A covered pane's village is paused: it must not hold a choir that hasn't
   // started singing, or carols would stall on every other pane.
   onAsleepChanged: if (asleep && carolling && !carolSinging) pane.snow.finishCarol()
+  // drift === null pauses the village Timer (which starts the song) too; a
+  // song already playing carries on.
+  onDriftChanged: if (drift === null && carolling && !carolSinging) pane.snow.finishCarol()
 
   function beginCarol() {
-    if (!pane.carolCapable || pane.asleep || pane.carolling || !pane.snow.claimCarol()) return
+    if (!pane.carolCapable || pane.asleep || pane.drift === null || pane.carolling || !pane.snow.claimCarol()) return
     pane.carolling = true
     pane.carolSinging = false
     pane.carolStart = Date.now()
